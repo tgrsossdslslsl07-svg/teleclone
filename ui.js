@@ -45,14 +45,48 @@ function openUserProfile() {
   if (isGrp(chat)) {
     const g = db.groups?.[chat];
     if (!g) return;
+    const amOwner = g.owner === me;
+    const amAdmin = Array.isArray(g.admins) && g.admins.includes(me);
+
     const memHtml = (g.members || []).map(m => {
       const uo = db.users[m];
-      return el('div', 'u-row', (uo ? uo.nick + ' ' + (uo.b || '') + ' (' + uo.tag + ')' : m) + (m === g.owner ? ' 👑 Создатель' : ''));
+      const mIsOwner = m === g.owner;
+      const mIsAdmin = Array.isArray(g.admins) && g.admins.includes(m);
+      const roleTag = mIsOwner ? ' 👑 Владелец' : (mIsAdmin ? ' 🛡️ Админ' : '');
+
+      let btns = '';
+      if (amOwner && !mIsOwner) {
+        btns += '<button class="sm-btn" style="margin-left:6px" onclick="toggleGroupAdmin(\'' + g.id + '\',\'' + m + '\')">' + (mIsAdmin ? 'Снять админа' : '🛡️ Админ') + '</button>';
+      }
+      if ((amOwner && !mIsOwner) || (amAdmin && !mIsOwner && !mIsAdmin && m !== me)) {
+        btns += '<button class="sm-btn" style="background:#922b21;margin-left:6px" onclick="kickGroupMember(\'' + g.id + '\',\'' + m + '\')">Кик</button>';
+      }
+
+      return el('div', 'u-row', '<div style="display:flex;justify-content:space-between;align-items:center"><span>' + (uo ? uo.nick + ' ' + (uo.b || '') : m) + roleTag + '</span><div>' + btns + '</div></div>');
     }).join('');
+
+    let addHtml = '';
+    if (amOwner || amAdmin) {
+      const notIn = Object.keys(db.users).filter(u => !(g.members || []).includes(u));
+      if (notIn.length) {
+        const chkList = notIn.map(u => '<label class="chk-row"><input type="checkbox" class="add-grp-chk" value="' + u + '"> ' + db.users[u].nick + ' (' + db.users[u].tag + ')</label>').join('');
+        addHtml = '<div style="margin-top:12px;border-top:1px solid #2b3a4a;padding-top:10px">' +
+          el('b', '', '➕ Добавить участников:') +
+          '<div style="max-height:130px;overflow-y:auto;margin:6px 0">' + chkList + '</div>' +
+          '<button class="sm-btn" onclick="addGroupMembers(\'' + g.id + '\')">Добавить выбранных</button></div>';
+      }
+    }
+
+    const bottomBtn = amOwner
+      ? '<button class="btn" style="background:#922b21;margin-top:14px" onclick="deleteGroup(\'' + g.id + '\')">🗑️ Удалить группу</button>'
+      : '<button class="btn" style="background:#922b21;margin-top:14px" onclick="leaveGroup(\'' + g.id + '\')">🚪 Выйти из группы</button>';
+
     showModal(
       el('div', 'm-top', el('b', '', '👥 ' + g.name) + '<button class="ico" onclick="closeMod()">✕</button>') +
       el('div', '', 'Участников: ' + (g.members || []).length) +
-      '<div style="margin-top:10px">' + memHtml + '</div>'
+      '<div style="margin-top:10px">' + memHtml + '</div>' +
+      addHtml +
+      bottomBtn
     );
     return;
   }
@@ -294,7 +328,7 @@ function render(force = false) {
     hAv.outerHTML = '<div class="av grp" id="h-av">👥</div>';
     document.getElementById('h-name').innerText = g?.name || 'Группа';
     hSub.style.color = 'var(--mut)';
-    hSub.innerText = (g?.members?.length || 1) + ' участников (инфо)';
+    hSub.innerText = (g?.members?.length || 1) + ' участников (управление)';
   } else {
     const co = db.users[chat];
     hBar.style.cursor = 'pointer';

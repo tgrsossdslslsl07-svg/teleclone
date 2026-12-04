@@ -48,7 +48,7 @@ function toggleShowcase(idx) {
   saveDB(db => {
     const u = db.users[me];
     if (!u.showcase) u.showcase = new Array();
-    const item = u.inv[idx];
+    const item = u.inv.at(idx);
     if (!item) return;
     const sIdx = u.showcase.findIndex(x => x.uid === item.uid);
     if (sIdx !== -1) u.showcase.splice(sIdx, 1);
@@ -123,7 +123,7 @@ function buyLot(id) {
   saveDB(db => {
     const idx = db.market.findIndex(l => l.id === id);
     if (idx === -1) return alert('Этот лот уже купили или сняли!');
-    const lot = db.market[idx];
+    const lot = db.market.at(idx);
     if (db.users[me].gems < lot.price) return alert('Мало кристаллов!');
     db.users[me].gems -= lot.price;
     if (db.users[lot.seller]) db.users[lot.seller].gems += lot.price;
@@ -200,8 +200,9 @@ function render(force = false) {
   const isPeerTyping = (Date.now() - peerTypeTime) < 4000;
 
   const newHash = JSON.stringify({ me, chat, q, myObj, chatUser: db.users[chat], msgs: currentMsgs, isPeerTyping });
-if (!force && newHash === lastRenderHash) return;
-lastRenderHash = newHash;
+  if (!force && newHash === lastRenderHash) return;
+  lastRenderHash = newHash;
+
 document.getElementById('me').innerHTML = renderAvatar(me, myObj, 36) + el('div', '', el('b', '', myObj.nick + ' ' + myObj.b) + el('div', '', myObj.gems + ' 💎 ' + myObj.tag));
 let list = '';
 if (q) {
@@ -214,7 +215,9 @@ return '' + renderAvatar(u, uo) + el('div', '', el('b', '', uo.nick + ' ' + uo.b
 list = '' + el('div', 'av', '🌍') + el('div', '', el('b', '', 'Общий чат') + el('div', '', 'Открытый канал')) + '';
 (myObj.contacts || new Array()).forEach(u => {
 const uo = db.users[u];
-if (uo) list += '' + renderAvatar(u, uo) + el('div', '', el('b', '', uo.nick + ' ' + uo.b) + el('div', '', uo.tag)) + '';
+if (uo) {
+list += '' + renderAvatar(u, uo) + el('div', '', el('b', '', uo.nick + ' ' + uo.b) + el('div', '', uo.tag)) + '';
+}
 });
 }
 document.getElementById('c-list').innerHTML = list;

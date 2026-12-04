@@ -12,19 +12,40 @@ detectDevice();
 window.addEventListener('resize', detectDevice);
 
 const BADGES = {'':'Нет','☑️':'Галочка','⭐':'Premium','👑':'Корона','🛡️':'Модер','🔥':'Топ','⚜️':'Основатель'};
+
+const RARITY = {
+  common: { name: 'Обычный', color: '#95a5a6', cls: '' },
+  rare:   { name: 'Редкий', color: '#3498db', cls: 'r-rare' },
+  epic:   { name: 'Эпический', color: '#af7ac5', cls: 'r-epic' },
+  legend: { name: 'Легендарный', color: '#f1c40f', cls: 'r-legend' },
+  mythic: { name: 'Мифический', color: '#ff4757', cls: 'r-mythic' }
+};
+
 const GIFTS = [
-  {id:'bear', e:'🧸', t:'Плюшевый мишка', p:15, v:0},
-  {id:'rose', e:'🌹', t:'Красная роза', p:25, v:0},
-  {id:'cake', e:'🎂', t:'Праздничный торт', p:50, v:0},
-  {id:'ring', e:'💍', t:'Кольцо с камнем', p:100, v:0},
-  {id:'rocket', e:'🚀', t:'Ракета на Луну', p:150, v:0},
-  {id:'gem', e:'💎', t:'Синий Алмаз', p:250, v:0},
-  {id:'watch', e:'⌚', t:'Золотые часы', p:350, v:0},
-  {id:'car', e:'🏎️', t:'Спорткар', p:500, v:0},
-  {id:'pepe', e:'🐸', t:'Редкий Пепе', p:750, v:1},
-  {id:'crown', e:'👑', t:'Корона VIP', p:1000, v:1},
-  {id:'dragon', e:'🐉', t:'Золотой Дракон', p:1500, v:1},
-  {id:'cup', e:'🏆', t:'Кубок Создателя', p:2500, v:1}
+  {id:'bear', e:'🧸', t:'Плюшевый мишка', p:15, r:'common'},
+  {id:'rose', e:'🌹', t:'Красная роза', p:20, r:'common'},
+  {id:'coffee', e:'☕', t:'Горячий кофе', p:25, r:'common'},
+  {id:'pizza', e:'🍕', t:'Кусок пиццы', p:30, r:'common'},
+  {id:'balloon', e:'🎈', t:'Воздушный шар', p:40, r:'common'},
+  {id:'cake', e:'🎂', t:'Праздничный торт', p:50, r:'common'},
+  {id:'cat', e:'🐱', t:'Милый котик', p:75, r:'rare'},
+  {id:'dog', e:'🐶', t:'Верный пёс', p:85, r:'rare'},
+  {id:'ring', e:'💍', t:'Кольцо с камнем', p:100, r:'rare'},
+  {id:'gamepad', e:'🎮', t:'Геймпад Pro', p:120, r:'rare'},
+  {id:'guitar', e:'🎸', t:'Электрогитара', p:140, r:'rare'},
+  {id:'rocket', e:'🚀', t:'Ракета на Луну', p:180, r:'epic'},
+  {id:'gem', e:'💎', t:'Синий Алмаз', p:250, r:'epic'},
+  {id:'watch', e:'⌚', t:'Золотые часы', p:350, r:'epic'},
+  {id:'ufo', e:'🛸', t:'НЛО', p:420, r:'epic'},
+  {id:'car', e:'🏎️', t:'Спорткар', p:500, r:'epic'},
+  {id:'pepe', e:'🐸', t:'Редкий Пепе', p:750, r:'legend'},
+  {id:'crown', e:'👑', t:'Корона VIP', p:1000, r:'legend'},
+  {id:'lion', e:'🦁', t:'Золотой Лев', p:1200, r:'legend'},
+  {id:'dragon', e:'🐉', t:'Золотой Дракон', p:1500, r:'legend'},
+  {id:'phoenix', e:'🦅', t:'Огненный Феникс', p:2000, r:'mythic'},
+  {id:'cup', e:'🏆', t:'Кубок Создателя', p:2500, r:'mythic'},
+  {id:'galaxy', e:'🌌', t:'Галактика', p:3500, r:'mythic'},
+  {id:'universe', e:'🪐', t:'Властелин Миров', p:5000, r:'mythic'}
 ];
 
 let me = '', chat = 'general', authMode = 'in';
@@ -40,6 +61,7 @@ let cacheDB = {
     { id: 1, c: 'general', s: 'Founder', t: 'Онлайн-чат запущен! Общайтесь с любых устройств 🚀', time: '12:00', type: 'txt' }
   ],
   market: [],
+  groups: {},
   typing: {}
 };
 
@@ -54,6 +76,7 @@ function fixArrays(d) {
   if (!Array.isArray(d.msgs)) d.msgs = [];
   d.msgs = d.msgs.filter(m => m.type !== 'img').slice(-150);
   if (!Array.isArray(d.market)) d.market = [];
+  if (!d.groups || typeof d.groups !== 'object') d.groups = {};
   if (!d.typing || typeof d.typing !== 'object') d.typing = {};
   return d;
 }
@@ -88,7 +111,6 @@ async function syncFromCloud() {
     isSyncing = false;
   }
 }
-
 async function flushSaveQueue() {
   if (isSaving || pendingMutators.length === 0) return;
   isSaving = true;
@@ -161,7 +183,8 @@ function saveDB(dbOrMutator, immediate = false) {
 setInterval(syncFromCloud, 2500);
 
 const isF = u => getDB().users[u]?.role === 'founder';
-const cKey = t => t === 'general' ? 'general' : [me, t].sort().join('__');
+const isGrp = c => c && c.startsWith('grp_');
+const cKey = t => (t === 'general' || isGrp(t)) ? t : [me, t].sort().join('__');
 
 function showModal(html) {
   document.getElementById('m-content').innerHTML = html;
@@ -190,7 +213,6 @@ function setMode(m) {
   document.getElementById('a-btn').innerText = m === 'in' ? 'Войти' : 'Создать аккаунт';
   document.getElementById('err').innerText = '';
 }
-
 async function submitAuth() {
   const login = document.getElementById('l-in').value.trim();
   const pass = document.getElementById('p-in').value.trim();
@@ -258,7 +280,7 @@ function closeMobileChat() {
 }
 
 function ensureContact(db, target) {
-  if (target === 'general' || !db.users[me]) return;
+  if (target === 'general' || isGrp(target) || !db.users[me]) return;
   if (!db.users[me].contacts.includes(target)) db.users[me].contacts.push(target);
   if (db.users[target] && !db.users[target].contacts.includes(me)) db.users[target].contacts.push(me);
 }
@@ -271,8 +293,25 @@ function startChat(u) {
   openChat(u);
 }
 
+function createGroupNow() {
+  const name = document.getElementById('grp-name').value.trim();
+  if (!name) return alert('Введи название группы!');
+  const checks = Array.from(document.querySelectorAll('.grp-chk:checked')).map(c => c.value);
+  const members = Array.from(new Set([me, ...checks]));
+  const gid = 'grp_' + Date.now();
+  const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+
+  closeMod();
+  saveDB(db => {
+    if (!db.groups) db.groups = {};
+    db.groups[gid] = { id: gid, name, owner: me, members };
+    db.msgs.push({ id: Date.now() + Math.random(), c: gid, s: me, t: 'Группа «' + name + '» создана! Участников: ' + members.length, time: now, type: 'txt' });
+  });
+  openChat(gid);
+}
+
 function onType() {
-  if (!me || chat === 'general') return;
+  if (!me || chat === 'general' || isGrp(chat)) return;
   const now = Date.now();
   if (now - lastTypeSent < 2200) return;
   lastTypeSent = now;
@@ -347,17 +386,18 @@ function buyAndSendGift(giftId) {
     if (!sender || sender.gems < gift.p) return;
     sender.gems -= gift.p;
     ensureContact(db, targetChat);
-    const newGift = { uid: Date.now() + Math.random(), e: gift.e, t: gift.t, v: gift.v, from: sender.nick };
-    if (targetChat !== 'general' && db.users[targetChat]) db.users[targetChat].inv.push(newGift);
+    const rCode = gift.r || 'common';
+    const newGift = { uid: Date.now() + Math.random(), e: gift.e, t: gift.t, r: rCode, from: sender.nick };
+    if (targetChat !== 'general' && !isGrp(targetChat) && db.users[targetChat]) db.users[targetChat].inv.push(newGift);
     else { newGift.from = 'Магазин'; sender.inv.push(newGift); }
     const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-    db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: gift.e, t: gift.t, v: gift.v, time: now, type: 'gift' });
+    db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: gift.e, t: gift.t, r: rCode, time: now, type: 'gift' });
   });
 }
 
 function sendGiftFromInv(idx, targetUser = null) {
   const targetChat = targetUser || chat;
-  if (!targetChat || targetChat === 'general') {
+  if (!targetChat || targetChat === 'general' || isGrp(targetChat)) {
     return alert('Зайди в личный чат с другом, чтобы подарить подарок из инвентаря!');
   }
   const myInv = getDB().users[me]?.inv || [];
@@ -374,6 +414,6 @@ function sendGiftFromInv(idx, targetUser = null) {
     receiver.inv.push(item);
     ensureContact(db, targetChat);
     const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-    db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: item.e, t: item.t, v: item.v, time: now, type: 'gift' });
+    db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: item.e, t: item.t, r: item.r || 'common', time: now, type: 'gift' });
   });
 }

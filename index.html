@@ -170,14 +170,12 @@ const el = (tag, cls, html) => '<' + tag + (cls ? ' class="' + cls + '"' : '') +
 
 async function syncFromCloud() {
   try {
-    const res = await fetch(BIN_URL);
+    const res = await fetch(BIN_URL + '?t=' + Date.now(), { cache: 'no-store' });
     const data = await res.json();
     if (data && data.users) {
       const oldStr = JSON.stringify(cacheDB);
       cacheDB = fixArrays(data);
       if (me && JSON.stringify(cacheDB) !== oldStr) render();
-    } else {
-      await saveDB(cacheDB);
     }
   } catch (e) {}
 }
@@ -196,6 +194,7 @@ async function saveDB(db) {
 
 syncFromCloud();
 setInterval(syncFromCloud, 3000);
+
 
 const isF = u => getDB().users[u]?.role === 'founder';
 const cKey = t => t === 'general' ? 'general' : [me, t].sort().join('__');
@@ -268,15 +267,18 @@ function ensureContact(db, target) {
   if (db.users[target] && !db.users[target].contacts.includes(me)) db.users[target].contacts.push(me);
 }
 
-function sendMsg() {
+async function sendMsg() {
   const inp = document.getElementById('m-in'), t = inp.value.trim();
   if (!t) return;
+  inp.value = '';
+  await syncFromCloud();
   const db = getDB();
   ensureContact(db, chat);
   const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
   db.msgs.push({ id: Date.now(), c: cKey(chat), s: me, t, time: now, type: 'txt' });
-  inp.value = ''; saveDB(db);
+  await saveDB(db);
 }
+
 
 function sendImg(input) {
   const file = input.files.item(0);

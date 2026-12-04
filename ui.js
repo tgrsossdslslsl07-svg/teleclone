@@ -101,8 +101,7 @@ function listLot(idx) {
   const price = parseInt(document.getElementById('sell-p-' + idx).value);
   if (!price || price < 1) return alert('Укажи цену!');
   saveDB(db => {
-    const spliced = db.users[me].inv.splice(idx, 1);
-    const item = spliced.at(0);
+    const item = db.users[me].inv.splice(idx, 1).at(0);
     if (!item) return;
     if (db.users[me].showcase) db.users[me].showcase = db.users[me].showcase.filter(x => x.uid !== item.uid);
     db.market.push({ id: Date.now(), seller: me, price, item });
@@ -201,7 +200,7 @@ function render(force = false) {
   const isPeerTyping = (Date.now() - peerTypeTime) < 4000;
 
   const newHash = JSON.stringify({ me, chat, q, myObj, chatUser: db.users[chat], msgs: currentMsgs, isPeerTyping });
-  if (!force && newHash === lastRenderHash) return;
+if (!force && newHash === lastRenderHash) return;
 lastRenderHash = newHash;
 document.getElementById('me').innerHTML = renderAvatar(me, myObj, 36) + el('div', '', el('b', '', myObj.nick + ' ' + myObj.b) + el('div', '', myObj.gems + ' 💎 ' + myObj.tag));
 let list = '';

@@ -111,6 +111,7 @@ async function syncFromCloud() {
     isSyncing = false;
   }
 }
+
 async function flushSaveQueue() {
   if (isSaving || pendingMutators.length === 0) return;
   isSaving = true;
@@ -153,7 +154,6 @@ async function flushSaveQueue() {
     }
   }
 }
-
 function saveDB(dbOrMutator, immediate = false) {
   if (typeof dbOrMutator === 'function') {
     dbOrMutator(cacheDB);
@@ -213,6 +213,7 @@ function setMode(m) {
   document.getElementById('a-btn').innerText = m === 'in' ? 'Войти' : 'Создать аккаунт';
   document.getElementById('err').innerText = '';
 }
+
 async function submitAuth() {
   const login = document.getElementById('l-in').value.trim();
   const pass = document.getElementById('p-in').value.trim();
@@ -292,7 +293,6 @@ function startChat(u) {
   saveDB(db => ensureContact(db, u));
   openChat(u);
 }
-
 function createGroupNow() {
   const name = document.getElementById('grp-name').value.trim();
   if (!name) return alert('Введи название группы!');
@@ -304,10 +304,84 @@ function createGroupNow() {
   closeMod();
   saveDB(db => {
     if (!db.groups) db.groups = {};
-    db.groups[gid] = { id: gid, name, owner: me, members };
+    db.groups[gid] = { id: gid, name, owner: me, admins: [], members };
     db.msgs.push({ id: Date.now() + Math.random(), c: gid, s: me, t: 'Группа «' + name + '» создана! Участников: ' + members.length, time: now, type: 'txt' });
   });
   openChat(gid);
+}
+
+function toggleGroupAdmin(gid, targetUser) {
+  saveDB(db => {
+    const g = db.groups?.[gid];
+    if (!g || g.owner !== me || targetUser === me) return;
+    if (!Array.isArray(g.admins)) g.admins = [];
+    const idx = g.admins.indexOf(targetUser);
+    if (idx !== -1) g.admins.splice(idx, 1);
+    else g.admins.push(targetUser);
+  }).then(() => openUserProfile());
+}
+
+function kickGroupMember(gid, targetUser) {
+  saveDB(db => {
+    const g = db.groups?.[gid];
+    if (!g || targetUser === g.owner) return;
+    const amOwner = g.owner === me;
+    const amAdmin = Array.isArray(g.admins) && g.admins.includes(me);
+    const targetIsAdmin = Array.isArray(g.admins) && g.admins.includes(targetUser);
+    if (!amOwner && (!amAdmin || targetIsAdmin)) return;
+
+    g.members = g.members.filter(m => m !== targetUser);
+    if (Array.isArray(g.admins)) g.admins = g.admins.filter(a => a !== targetUser);
+    const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+    const nick = db.users[targetUser]?.nick || targetUser;
+    db.msgs.push({ id: Date.now() + Math.random(), c: gid, s: me, t: 'Исключен участник: ' + nick, time: now, type: 'txt' });
+  }).then(() => openUserProfile());
+}
+
+function addGroupMembers(gid) {
+  const checks = Array.from(document.querySelectorAll('.add-grp-chk:checked')).map(c => c.value);
+  if (!checks.length) return alert('Выбери хотя бы одного пользователя!');
+  saveDB(db => {
+    const g = db.groups?.[gid];
+    if (!g) return;
+    const amOwner = g.owner === me;
+    const amAdmin = Array.isArray(g.admins) && g.admins.includes(me);
+    if (!amOwner && !amAdmin) return;
+
+    g.members = Array.from(new Set([...g.members, ...checks]));
+    const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+    db.msgs.push({ id: Date.now() + Math.random(), c: gid, s: me, t: 'Добавлены новые участники (+' + checks.length + ')', time: now, type: 'txt' });
+  }).then(() => openUserProfile());
+}
+
+function leaveGroup(gid) {
+  closeMod();
+  saveDB(db => {
+    const g = db.groups?.[gid];
+    if (!g || g.owner === me) return;
+    g.members = g.members.filter(m => m !== me);
+    if (Array.isArray(g.admins)) g.admins = g.admins.filter(a => a !== me);
+    const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+    const nick = db.users[me]?.nick || me;
+    db.msgs.push({ id: Date.now() + Math.random(), c: gid, s: me, t: nick + ' покинул(а) группу', time: now, type: 'txt' });
+  });
+  chat = 'general';
+  closeMobileChat();
+  render(true);
+}
+
+function deleteGroup(gid) {
+  const g = getDB().groups?.[gid];
+  if (!g || g.owner !== me) return;
+  if (!confirm('Точно удалить группу «' + g.name + '»?')) return;
+  closeMod();
+  saveDB(db => {
+    delete db.groups[gid];
+    db.msgs = db.msgs.filter(m => m.c !== gid);
+  });
+  chat = 'general';
+  closeMobileChat();
+  render(true);
 }
 
 function onType() {

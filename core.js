@@ -157,10 +157,10 @@ async function flushSaveQueue() {
     });
     cacheDB = fixArrays(fresh);
 
-    const postRes = await fetchWithTimeout(DB_ENDPOINT, {
-      method: 'PATCH',
-      headers: sbHeaders,
-      body: JSON.stringify({ data: cacheDB })
+      const postRes = await fetchWithTimeout(SUPABASE_URL + '/rest/v1/app_state', {
+      method: 'POST',
+      headers: { ...sbHeaders, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ id: 1, data: cacheDB })
     }, 8000);
 
     if (!postRes.ok) throw new Error('HTTP ' + postRes.status);

@@ -1,7 +1,14 @@
 const SB_ID = 'kicngrvittukfmsnqunc';
 const SUPABASE_URL = 'https://' + SB_ID + '.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_Sshh_o7N1Gtbxm_ieRj0gA_dv91RZ5N';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpY25ncnZpdHR1a2Ztc25xdW5jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTQyNTIsImV4cCI6MjExMTk3MDI1Mn0.I0AcFuzmAXfuwlBu0bjk8DoPc23tBEFL8T9UJuvOrEg';
 const DB_ENDPOINT = SUPABASE_URL + '/rest/v1/app_state?id=eq.1';
+
+const sbHeaders = {
+  'apikey': SUPABASE_KEY,
+  'Authorization': 'Bearer ' + SUPABASE_KEY,
+  'Content-Type': 'application/json',
+  'Prefer': 'return=minimal'
+};
 
 const sbHeaders = {
   'apikey': SUPABASE_KEY,

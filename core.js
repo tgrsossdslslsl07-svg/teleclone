@@ -165,7 +165,7 @@ async function flushSaveQueue() {
     });
     cacheDB = fixArrays(fresh);
 
-      const postRes = await fetchWithTimeout(SUPABASE_URL + '/rest/v1/app_state', {
+      const postRes = await fetchWithTimeout(SUPABASE_URL + '/rest/v1/app_state?on_conflict=id', {
       method: 'POST',
       headers: { ...sbHeaders, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify({ id: 1, data: cacheDB })

@@ -120,7 +120,7 @@ async function fetchWithTimeout(url, options = {}, ms = 7000) {
 }
 
 async function fetchCloudData() {
-  const res = await fetchWithTimeout(DB_ENDPOINT + '&select=data&t=' + Date.now(), { headers: sbHeaders }, 6500);
+  const res = await fetchWithTimeout(DB_ENDPOINT + '&select=data', { headers: sbHeaders, cache: 'no-store' }, 6500);
   if (!res.ok) return null;
   const rows = await res.json();
   const row = Array.isArray(rows) ? rows.at(0) : null;

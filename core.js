@@ -1,4 +1,4 @@
-const SUPABASE_URL = 'https://supabase.co';
+const SUPABASE_URL = 'https://' + 'kicngrvittukfmsnqunc.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Sshh_o7N1Gtbxm_ieRj0gA_dv91RZ5N';
 const DB_ENDPOINT = SUPABASE_URL + '/rest/v1/app_state?id=eq.1';
 

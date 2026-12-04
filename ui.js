@@ -203,57 +203,75 @@ function render(force = false) {
   if (!force && newHash === lastRenderHash) return;
   lastRenderHash = newHash;
 
-document.getElementById('me').innerHTML = renderAvatar(me, myObj, 36) + el('div', '', el('b', '', myObj.nick + ' ' + myObj.b) + el('div', '', myObj.gems + ' 💎 ' + myObj.tag));
-let list = '';
-if (q) {
-const found = Object.keys(db.users).filter(u => u !== me && (db.users[u].tag.toLowerCase().includes(q) || db.users[u].nick.toLowerCase().includes(q)));
-list = found.length ? found.map(u => {
-const uo = db.users[u];
-return '' + renderAvatar(u, uo) + el('div', '', el('b', '', uo.nick + ' ' + uo.b) + el('div', '', uo.tag)) + '';
-}).join('') : el('div', '', 'Никого не найдено');
-} else {
-list = '' + el('div', 'av', '🌍') + el('div', '', el('b', '', 'Общий чат') + el('div', '', 'Открытый канал')) + '';
-(myObj.contacts || new Array()).forEach(u => {
-const uo = db.users[u];
-if (uo) {
-list += '' + renderAvatar(u, uo) + el('div', '', el('b', '', uo.nick + ' ' + uo.b) + el('div', '', uo.tag)) + '';
+  document.getElementById('me').innerHTML = renderAvatar(me, myObj, 36) + el('div', '', el('b', '', myObj.nick + ' ' + myObj.b) + el('div', '', myObj.gems + ' 💎 ' + myObj.tag));
+
+  const cList = document.getElementById('c-list');
+  cList.innerHTML = '';
+
+  const makeItem = (id, avHtml, title, sub, isAct, onClickFn) => {
+    const div = document.createElement('div');
+    div.className = 'c-item' + (isAct ? ' act' : '');
+    div.innerHTML = avHtml + el('div', '', el('b', '', title) + el('div', '', sub));
+    div.onclick = onClickFn;
+    cList.appendChild(div);
+  };
+
+  if (q) {
+    const found = Object.keys(db.users).filter(u => u !== me && (db.users[u].tag.toLowerCase().includes(q) || db.users[u].nick.toLowerCase().includes(q)));
+    if (found.length) {
+      found.forEach(u => {
+        const uo = db.users[u];
+        makeItem(u, renderAvatar(u, uo), uo.nick + ' ' + (uo.b || ''), uo.tag, false, () => startChat(u));
+      });
+    } else {
+      cList.innerHTML = el('div', '', 'Никого не найдено');
+    }
+  } else {
+    makeItem('general', el('div', 'av', '🌍'), 'Общий чат', 'Открытый канал', chat === 'general', () => openChat('general'));
+    (myObj.contacts || new Array()).forEach(u => {
+      const uo = db.users[u];
+      if (uo) {
+        makeItem(u, renderAvatar(u, uo), uo.nick + ' ' + (uo.b || ''), uo.tag, chat === u, () => openChat(u));
+      }
+    });
+  }
+
+  const hAv = document.getElementById('h-av'), hBar = document.getElementById('c-head-bar'), hSub = document.getElementById('h-sub');
+  if (chat === 'general') {
+    hBar.style.cursor = 'default';
+    hAv.className = 'av';
+    hAv.innerHTML = '🌍';
+    document.getElementById('h-name').innerText = 'Общий чат';
+    hSub.style.color = 'var(--mut)';
+    hSub.innerText = 'все пользователи';
+  } else {
+    const co = db.users[chat];
+    hBar.style.cursor = 'pointer';
+    hAv.outerHTML = renderAvatar(chat, co, 42).replace('<div ', '<div id="h-av" ');
+    document.getElementById('h-name').innerHTML = (co?.nick || chat) + ' ' + (co?.b || '');
+    if (isPeerTyping) {
+      hSub.style.color = '#2ecc71';
+      hSub.innerText = 'печатает...';
+    } else {
+      hSub.style.color = 'var(--mut)';
+      hSub.innerText = (co?.tag || '') + ' (профиль)';
+    }
+  }
+
+  const box = document.getElementById('msgs');
+  box.innerHTML = currentMsgs.map(m => {
+    const out = m.s === me, so = db.users[m.s], sName = so?.nick || m.s, sb = so?.b || '';
+    const snd = !out ? el('div', 'm-snd', sName + ' ' + sb) : '';
+    const cls = 'msg ' + (out ? 'out' : 'in'), tm = el('div', 'm-time', m.time);
+    if (m.type === 'gift') return el('div', cls, el('div', 'gift ' + (m.v ? 'vip' : ''), snd + el('div', 'g-ico', m.e) + el('b', '', m.t) + el('div', '', 'От: ' + sName) + tm));
+    if (m.type === 'voice') {
+      const audTag = document.createElement('audio');
+      audTag.setAttribute('controls', '');
+      audTag.src = m.audio;
+      return el('div', cls, snd + audTag.outerHTML + tm);
+    }
+    return el('div', cls, snd + el('div', '', m.t) + tm);
+  }).join('');
+  box.scrollTop = box.scrollHeight;
 }
-});
-}
-document.getElementById('c-list').innerHTML = list;
-const hAv = document.getElementById('h-av'), hBar = document.getElementById('c-head-bar'), hSub = document.getElementById('h-sub');
-if (chat === 'general') {
-hBar.style.cursor = 'default';
-hAv.outerHTML = '🌍';
-document.getElementById('h-name').innerText = 'Общий чат';
-hSub.style.color = 'var(--mut)';
-hSub.innerText = 'все пользователи';
-} else {
-const co = db.users[chat];
-hBar.style.cursor = 'pointer';
-hAv.outerHTML = renderAvatar(chat, co, 42).replace('<div ', '<div id="h-av" ');
-document.getElementById('h-name').innerHTML = (co?.nick || chat) + ' ' + (co?.b || '');
-if (isPeerTyping) {
-hSub.style.color = '#2ecc71';
-hSub.innerText = 'печатает...';
-} else {
-hSub.style.color = 'var(--mut)';
-hSub.innerText = (co?.tag || '') + ' (профиль)';
-}
-}
-const box = document.getElementById('msgs');
-box.innerHTML = currentMsgs.map(m => {
-const out = m.s === me, so = db.users[m.s], sName = so?.nick || m.s, sb = so?.b || '';
-const snd = !out ? el('div', 'm-snd', sName + ' ' + sb) : '';
-const cls = 'msg ' + (out?'out':'in'), tm = el('div', 'm-time', m.time);
-if (m.type === 'gift') return el('div', cls, el('div', 'gift ' + (m.v?'vip':''), snd + el('div', 'g-ico', m.e) + el('b', '', m.t) + el('div', '', 'От: ' + sName) + tm));
-if (m.type === 'voice') {
-const audTag = document.createElement('audio');
-audTag.setAttribute('controls', '');
-audTag.src = m.audio;
-return el('div', cls, snd + audTag.outerHTML + tm);
-}
-return el('div', cls, snd + el('div', '', m.t) + tm);
-}).join('');
-box.scrollTop = box.scrollHeight;
-}
+

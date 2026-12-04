@@ -1,6 +1,4 @@
-const BIN_ID = '6b12c3699ae09061bb977437';
-const API_KEY = '$2a$10$BznpByddX5.uk5nUE6eOlO93RMFwvdt0y6liUFsu57AK3n228Sr8q';
-const BIN_URL = 'https://' + 'api.jsonbin.io/v3/b/' + BIN_ID;
+const BIN_URL = 'https://' + 'api.npoint.io/2103af1d737d158bce32';
 
 const BADGES = {'':'Нет','☑️':'Галочка','⭐':'Premium','👑':'Корона','🛡️':'Модер','🔥':'Топ','⚜️':'Основатель'};
 const GIFTS = [
@@ -47,18 +45,16 @@ const getDB = () => cacheDB;
 
 async function syncFromCloud() {
   try {
-    const res = await fetch(BIN_URL + '/latest', {
-      headers: { 'X-Master-Key': API_KEY }
-    });
-    const json = await res.json();
-    if (json && json.record && json.record.users) {
+    const res = await fetch(BIN_URL);
+    const data = await res.json();
+    if (data && data.users) {
       const oldStr = JSON.stringify(cacheDB);
-      cacheDB = fixArrays(json.record);
+      cacheDB = fixArrays(data);
       if (me && JSON.stringify(cacheDB) !== oldStr) render();
     } else {
       await saveDB(cacheDB);
     }
-  } catch (e) { console.error('Ошибка чтения:', e); }
+  } catch (e) {}
 }
 
 async function saveDB(db) {
@@ -66,15 +62,169 @@ async function saveDB(db) {
   if (me) render();
   try {
     await fetch(BIN_URL, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Master-Key': API_KEY
-      },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(cacheDB)
     });
-  } catch (e) { alert('Ошибка сохранения в облако!'); }
+  } catch (e) {}
 }
 
 syncFromCloud();
 setInterval(syncFromCloud, 3000);
+
+const isF = u => getDB().users[u]?.role === 'founder';
+const cKey = t => t === 'general' ? 'general' : [me, t].sort().join('__');
+
+function showModal(html) {
+  document.getElementById('m-content').innerHTML = html;
+  document.getElementById('modal').style.display = 'flex';
+}
+function closeMod() { document.getElementById('modal').style.display = 'none'; }
+
+function genTag(db) {
+  let tag;
+  do { tag = '@user_' + Math.floor(1000 + Math.random() * 9000); }
+  while (Object.values(db.users).some(u => u.tag === tag));
+  return tag;
+}
+
+function renderAvatar(uKey, uObj, size = 42) {
+  const cls = 'av ' + (isF(uKey) ? 'gold' : '');
+  const style = 'width:' + size + 'px;height:' + size + 'px;font-size:' + Math.floor(size * 0.4) + 'px';
+  if (uObj?.av) return '<div class="' + cls + '" style="' + style + '"><img src="' + uObj.av + '"></div>';
+  const letter = (uObj?.nick || uKey || '?').charAt(0).toUpperCase();
+  return '<div class="' + cls + '" style="' + style + '">' + letter + '</div>';
+}
+
+function setMode(m) {
+  authMode = m;
+  document.getElementById('t-in').className = m === 'in' ? 'tab act' : 'tab';
+  document.getElementById('t-reg').className = m === 'reg' ? 'tab act' : 'tab';
+  document.getElementById('a-btn').innerText = m === 'in' ? 'Войти' : 'Создать аккаунт';
+  document.getElementById('err').innerText = '';
+}
+
+async function submitAuth() {
+  const login = document.getElementById('l-in').value.trim();
+  const pass = document.getElementById('p-in').value.trim();
+  const err = document.getElementById('err');
+  if (!login || !pass) return err.innerText = 'Заполни логин и пароль!';
+
+  err.innerText = 'Подключение...';
+  await syncFromCloud();
+  err.innerText = '';
+  const db = getDB();
+
+  if (authMode === 'reg') {
+    if (db.users[login]) return err.innerText = 'Этот логин уже занят!';
+    db.users[login] = { pass, nick: login, tag: genTag(db), av: '', b: '', role: 'user', contacts: new Array(), gems: 100, inv: new Array(), showcase: new Array() };
+    await saveDB(db);
+    enter(login);
+  } else {
+    if (!db.users[login] || db.users[login].pass !== pass) return err.innerText = 'Неверный логин или пароль!';
+    enter(login);
+  }
+}
+
+function enter(login) {
+  me = login;
+  document.getElementById('auth').style.display = 'none';
+  document.getElementById('f-btn').style.display = isF(me) ? 'block' : 'none';
+  document.getElementById('l-in').value = '';
+  document.getElementById('p-in').value = '';
+  render();
+}
+
+function logout() { me = ''; chat = 'general'; document.getElementById('auth').style.display = 'flex'; }
+
+function ensureContact(db, target) {
+  if (target === 'general') return;
+  if (!db.users[me].contacts.includes(target)) db.users[me].contacts.push(target);
+  if (db.users[target] && !db.users[target].contacts.includes(me)) db.users[target].contacts.push(me);
+}
+
+function sendMsg() {
+  const inp = document.getElementById('m-in'), t = inp.value.trim();
+  if (!t) return;
+  const db = getDB();
+  ensureContact(db, chat);
+  const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+  db.msgs.push({ id: Date.now(), c: cKey(chat), s: me, t, time: now, type: 'txt' });
+  inp.value = ''; saveDB(db);
+}
+
+function sendImg(input) {
+  const file = input.files.item(0);
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const max = 400;
+      let w = img.width, h = img.height;
+      if (w > max || h > max) {
+        if (w > h) { h = Math.round(h * max / w); w = max; }
+        else { w = Math.round(w * max / h); h = max; }
+      }
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+      const db = getDB();
+      ensureContact(db, chat);
+      const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+      db.msgs.push({ id: Date.now(), c: cKey(chat), s: me, img: dataUrl, time: now, type: 'img' });
+      input.value = ''; saveDB(db);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function toggleVoice() {
+  const btn = document.getElementById('mic-btn');
+  if (mediaRec && mediaRec.state === 'recording') {
+    mediaRec.stop(); btn.classList.remove('rec-act'); return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRec = new MediaRecorder(stream);
+    audioChunks = new Array();
+    mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+    mediaRec.onstop = () => {
+      const blob = new Blob(audioChunks, { type: 'audio/webm' });
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const db = getDB();
+        ensureContact(db, chat);
+        const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+        db.msgs.push({ id: Date.now(), c: cKey(chat), s: me, audio: reader.result, time: now, type: 'voice' });
+        saveDB(db);
+      };
+      reader.readAsDataURL(blob);
+      stream.getTracks().forEach(tr => tr.stop());
+    };
+    mediaRec.start(); btn.classList.add('rec-act');
+  } catch (err) { alert('Нет доступа к микрофону!'); }
+}
+
+function buyAndSendGift(giftId) {
+  const db = getDB(), gift = GIFTS.find(g => g.id === giftId), sender = db.users[me];
+  if (!gift) return;
+  if (sender.gems < gift.p) return alert('Нужно ' + gift.p + ' 💎, у тебя ' + sender.gems + ' 💎.');
+  sender.gems -= gift.p;
+  ensureContact(db, chat);
+  const newGift = { uid: Date.now() + Math.random(), e: gift.e, t: gift.t, v: gift.v, from: sender.nick };
+  if (chat !== 'general' && db.users[chat]) db.users[chat].inv.push(newGift);
+  else if (chat === 'general') { newGift.from = 'Магазин'; sender.inv.push(newGift); }
+  const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+  db.msgs.push({ id: Date.now(), c: cKey(chat), s: me, e: gift.e, t: gift.t, v: gift.v, time: now, type: 'gift' });
+  closeMod(); saveDB(db);
+}
+
+function startChat(uKey) {
+  const db = getDB();
+  if (!db.users[me].contacts.includes(uKey)) { db.users[me].contacts.push(uKey); saveDB(db); }
+  document.getElementById('search-in').value = '';
+  chat = uKey; render();
+}

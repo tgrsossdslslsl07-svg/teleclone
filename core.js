@@ -33,19 +33,21 @@ let cacheDB = {
 function fixArrays(d) {
   if (!d || !d.users) return cacheDB;
   Object.values(d.users).forEach(u => {
-    u.av = ''; // Очищаем старые тяжелые картинки
+    delete u.av; // Удаляем тяжелые старые аватарки из базы
     if (!Array.isArray(u.contacts)) u.contacts = [];
     if (!Array.isArray(u.inv)) u.inv = [];
     if (!Array.isArray(u.showcase)) u.showcase = [];
   });
   if (!Array.isArray(d.msgs)) d.msgs = [];
+  // Удаляем тяжелые картинки из чата и оставляем только последние 150 сообщений
+  d.msgs = d.msgs.filter(m => m.type !== 'img').slice(-150);
   if (!Array.isArray(d.market)) d.market = [];
   return d;
 }
 
 const getDB = () => cacheDB;
 
-async function fetchWithTimeout(url, options = {}, ms = 5000) {
+async function fetchWithTimeout(url, options = {}, ms = 7000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), ms);
   try {
@@ -59,15 +61,15 @@ async function fetchWithTimeout(url, options = {}, ms = 5000) {
 }
 
 async function syncFromCloud() {
-  if (isSaving || isSyncing) return;
+  if (isSaving || isSyncing || !me) return;
   isSyncing = true;
   try {
-    const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 5000);
+    const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 6000);
     if (!res.ok) return;
     const data = await res.json();
     if (data && data.users) {
       cacheDB = fixArrays(data);
-      if (me) render();
+      render();
     }
   } catch (e) {} finally {
     isSyncing = false;
@@ -82,7 +84,7 @@ async function saveDB(dbOrMutator) {
   try {
     let fresh = cacheDB;
     try {
-      const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 5000);
+      const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 6000);
       if (res.ok) {
         const data = await res.json();
         if (data && data.users) fresh = fixArrays(data);
@@ -100,21 +102,20 @@ async function saveDB(dbOrMutator) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(cacheDB)
-    }, 6000);
+    }, 8000);
 
     if (!postRes.ok) {
       alert('Ошибка сервера базы данных: ' + postRes.status);
     }
     if (me) render(true);
   } catch (e) {
-    alert('Слабый интернет. Попробуйте еще раз.');
+    alert('Слабый интернет или сервер перегружен. Попробуйте еще раз.');
   } finally {
     isSaving = false;
   }
 }
 
-syncFromCloud();
-setInterval(syncFromCloud, 2500);
+setInterval(syncFromCloud, 3000);
 
 const isF = u => getDB().users[u]?.role === 'founder';
 const cKey = t => t === 'general' ? 'general' : [me, t].sort().join('__');
@@ -132,7 +133,6 @@ function genTag(db) {
   return tag;
 }
 
-// Аватарка теперь всегда легкая — первая буква ника без фото
 function renderAvatar(uKey, uObj, size = 42) {
   const cls = 'av ' + (isF(uKey) ? 'gold' : '');
   const style = 'width:' + size + 'px;height:' + size + 'px;font-size:' + Math.floor(size * 0.4) + 'px';
@@ -158,7 +158,7 @@ async function submitAuth() {
   btn.disabled = true;
   err.innerText = 'Подключение...';
   try {
-    const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 5000);
+    const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 7000);
     if (res.ok) {
       const data = await res.json();
       if (data && data.users) cacheDB = fixArrays(data);
@@ -234,7 +234,7 @@ async function toggleVoice() {
   }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    mediaRec = new MediaRecorder(stream);
+    mediaRec = new MediaRecorder(stream, { audioBitsPerSecond: 16000 });
     audioChunks = [];
     mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
     mediaRec.onstop = () => {
@@ -251,7 +251,14 @@ async function toggleVoice() {
       reader.readAsDataURL(blob);
       stream.getTracks().forEach(tr => tr.stop());
     };
-    mediaRec.start(); btn.classList.add('rec-act');
+    mediaRec.start();
+    btn.classList.add('rec-act');
+    setTimeout(() => {
+      if (mediaRec && mediaRec.state === 'recording') {
+        mediaRec.stop();
+        btn.classList.remove('rec-act');
+      }
+    }, 10000);
   } catch (err) { alert('Нет доступа к микрофону!'); }
 }
 

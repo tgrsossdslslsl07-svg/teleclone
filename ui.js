@@ -2,7 +2,7 @@ const el = (tag, cls, html) => '<' + tag + (cls ? ' class="' + cls + '"' : '') +
 
 function openProfile() {
   const u = getDB().users[me];
-  const sc = (u.showcase || []).map(x => el('span', '', x.e)).join(' ');
+  const sc = (u.showcase || new Array()).map(x => el('span', '', x.e)).join(' ');
   const scHtml = sc ? el('div', '', 'Витрина подарков: ' + sc) : '';
 
   showModal(
@@ -19,14 +19,17 @@ function openUserProfile() {
   if (chat === 'general') return;
   const u = getDB().users[chat];
   if (!u) return;
-  const sc = u.showcase || [];
+  const sc = u.showcase || new Array();
   const scHtml = sc.length
     ? sc.map(x => el('div', 'g-opt', el('div', '', x.e) + el('b', '', x.t))).join('')
     : el('div', '', 'Подарки не закреплены');
 
+  const giftBtn = '<button class="btn" style="margin:10px 0" onclick="openGifts(\'inv\')">🎁 Подарить из инвентаря</button>';
+
   showModal(
     el('div', 'm-top', el('b', '', 'Профиль') + '<button class="ico" onclick="closeMod()">✕</button>') +
     el('div', '', renderAvatar(chat, u, 68) + el('b', '', u.nick + ' ' + (u.b || '')) + el('div', '', u.tag)) +
+    giftBtn +
     el('div', '', '🎁 Витрина подарков:') +
     el('div', 'g-grid', scHtml)
   );
@@ -44,7 +47,7 @@ function saveProfile() {
 function toggleShowcase(idx) {
   saveDB(db => {
     const u = db.users[me];
-    if (!u.showcase) u.showcase = [];
+    if (!u.showcase) u.showcase = new Array();
     const item = u.inv[idx];
     if (!item) return;
     const sIdx = u.showcase.findIndex(x => x.uid === item.uid);
@@ -57,15 +60,19 @@ function toggleShowcase(idx) {
 }
 
 function openInv() {
-  const u = getDB().users[me], sc = u.showcase || [];
+  const u = getDB().users[me], sc = u.showcase || new Array();
   const items = u.inv.length ? u.inv.map((item, idx) => {
     const pin = sc.some(x => x.uid === item.uid);
     const btn = '<button class="sm-btn" onclick="toggleShowcase(' + idx + ')">' + (pin ? 'Убрать' : '📌 В профиль') + '</button>';
-    return el('div', 'g-opt', el('div', '', item.e) + el('b', '', item.t) + el('div', '', 'От: ' + item.from) + btn);
+    const giftBtn = chat !== 'general'
+      ? '<button class="sm-btn" style="background:#27ae60;margin-top:4px" onclick="sendGiftFromInv(' + idx + ')">🎁 Подарить</button>'
+      : '';
+    return el('div', 'g-opt', el('div', '', item.e) + el('b', '', item.t) + el('div', '', 'От: ' + item.from) + btn + '<br>' + giftBtn);
   }).join('') : el('div', '', 'Инвентарь пуст');
 
   showModal(el('div', 'm-top', el('b', '', '🎒 Мои подарки') + '<button class="ico" onclick="closeMod()">✕</button>') + el('div', 'g-grid', items));
 }
+
 function openMarket(tab = 'buy') {
   const db = getDB();
   let body = '';
@@ -94,7 +101,8 @@ function listLot(idx) {
   const price = parseInt(document.getElementById('sell-p-' + idx).value);
   if (!price || price < 1) return alert('Укажи цену!');
   saveDB(db => {
-    const item = db.users[me].inv.splice(idx, 1)[0];
+    const spliced = db.users[me].inv.splice(idx, 1);
+    const item = spliced.at(0);
     if (!item) return;
     if (db.users[me].showcase) db.users[me].showcase = db.users[me].showcase.filter(x => x.uid !== item.uid);
     db.market.push({ id: Date.now(), seller: me, price, item });
@@ -104,7 +112,10 @@ function listLot(idx) {
 function cancelLot(id) {
   saveDB(db => {
     const idx = db.market.findIndex(l => l.id === id);
-    if (idx !== -1) db.users[me].inv.push(db.market.splice(idx, 1)[0].item);
+    if (idx !== -1) {
+      const removed = db.market.splice(idx, 1).at(0);
+      if (removed) db.users[me].inv.push(removed.item);
+    }
   }).then(() => openMarket('buy'));
 }
 
@@ -126,16 +137,31 @@ function buyLot(id) {
   });
 }
 
-function openGifts() {
+function openGifts(tab = 'shop') {
   const db = getDB();
-  const grid = GIFTS.map(g => '<div class="g-opt" onclick="buyAndSendGift(\'' + g.id + '\')">' + el('div', '', g.e) + el('div', '', g.t) + el('div', 'price-tag', g.p + ' 💎') + '</div>').join('');
-  showModal(el('div', 'm-top', el('b', '', 'Подарки 🎁 (' + db.users[me].gems + ' 💎)') + '<button class="ico" onclick="closeMod()">✕</button>') + el('div', 'g-grid', grid));
+  const tabs = chat !== 'general' ? el('div', 'tabs',
+    '<button class="tab ' + (tab==='shop'?'act':'') + '" onclick="openGifts(\'shop\')">Магазин</button>' +
+    '<button class="tab ' + (tab==='inv'?'act':'') + '" onclick="openGifts(\'inv\')">Из инвентаря (' + db.users[me].inv.length + ')</button>'
+  ) : '';
+
+  let body = '';
+  if (tab === 'inv' && chat !== 'general') {
+    const inv = db.users[me].inv;
+    body = inv.length
+      ? el('div', 'g-grid', inv.map((item, idx) => '<div class="g-opt" onclick="sendGiftFromInv(' + idx + ')">' + el('div', '', item.e) + el('b', '', item.t) + el('div', 'price-tag', 'Подарить 🎁') + '</div>').join(''))
+      : el('div', '', 'В инвентаре пусто');
+  } else {
+    const grid = GIFTS.map(g => '<div class="g-opt" onclick="buyAndSendGift(\'' + g.id + '\')">' + el('div', '', g.e) + el('div', '', g.t) + el('div', 'price-tag', g.p + ' 💎') + '</div>').join('');
+    body = el('div', 'g-grid', grid);
+  }
+
+  showModal(el('div', 'm-top', el('b', '', 'Подарки 🎁 (' + db.users[me].gems + ' 💎)') + '<button class="ico" onclick="closeMod()">✕</button>') + tabs + body);
 }
 
 function setB(u, b) { if (isF(me)) saveDB(db => { db.users[u].b = b; }).then(() => openAdmin()); }
 function addGems(u, a) { if (isF(me)) saveDB(db => { db.users[u].gems += a; }).then(() => openAdmin()); }
 function delU(u) { if (isF(me) && u !== me) saveDB(db => { delete db.users[u]; if (chat === u) chat = 'general'; }).then(() => openAdmin()); }
-function clearMsgs() { if (isF(me)) saveDB(db => { db.msgs = []; }).then(() => closeMod()); }
+function clearMsgs() { if (isF(me)) saveDB(db => { db.msgs = new Array(); }).then(() => closeMod()); }
 
 function grantGift(u) {
   if (!isF(me)) return;
@@ -171,56 +197,61 @@ function render(force = false) {
 
   const q = document.getElementById('search-in').value.trim().toLowerCase();
   const currentMsgs = db.msgs.filter(m => m.c === cKey(chat));
-  const newHash = JSON.stringify({ me, chat, q, myObj, chatUser: db.users[chat], msgs: currentMsgs });
+  const peerTypeTime = chat !== 'general' ? (db.typing?.[cKey(chat) + '__' + chat] || 0) : 0;
+  const isPeerTyping = (Date.now() - peerTypeTime) < 4000;
 
+  const newHash = JSON.stringify({ me, chat, q, myObj, chatUser: db.users[chat], msgs: currentMsgs, isPeerTyping });
   if (!force && newHash === lastRenderHash) return;
-  lastRenderHash = newHash;
-
-  document.getElementById('me').innerHTML = renderAvatar(me, myObj, 36) + el('div', '', el('b', '', myObj.nick + ' ' + myObj.b) + el('div', '', myObj.gems + ' 💎 ' + myObj.tag));
-
-  let list = '';
-  if (q) {
-    const found = Object.keys(db.users).filter(u => u !== me && (db.users[u].tag.toLowerCase().includes(q) || db.users[u].nick.toLowerCase().includes(q)));
-    list = found.length ? found.map(u => {
-      const uo = db.users[u];
-      return '<div class="c-item" onclick="startChat(\'' + u + '\')">' + renderAvatar(u, uo) + el('div', '', el('b', '', uo.nick + ' ' + uo.b) + el('div', '', uo.tag)) + '</div>';
-    }).join('') : el('div', '', 'Никого не найдено');
-  } else {
-    list = '<div class="c-item ' + (chat==='general'?'act':'') + '" onclick="chat=\'general\';render(true)">' + el('div', 'av', '🌍') + el('div', '', el('b', '', 'Общий чат') + el('div', '', 'Открытый канал')) + '</div>';
-    (myObj.contacts || []).forEach(u => {
-      const uo = db.users[u];
-      if (uo) list += '<div class="c-item ' + (chat===u?'act':'') + '" onclick="chat=\'' + u + '\';render(true)">' + renderAvatar(u, uo) + el('div', '', el('b', '', uo.nick + ' ' + uo.b) + el('div', '', uo.tag)) + '</div>';
-    });
-  }
-  document.getElementById('c-list').innerHTML = list;
-
-  const hAv = document.getElementById('h-av'), hBar = document.getElementById('c-head-bar');
-  if (chat === 'general') {
-    hBar.style.cursor = 'default';
-    hAv.outerHTML = '<div class="av" id="h-av">🌍</div>';
-    document.getElementById('h-name').innerText = 'Общий чат';
-    document.getElementById('h-sub').innerText = 'все пользователи';
-  } else {
-    const co = db.users[chat];
-    hBar.style.cursor = 'pointer';
-    hAv.outerHTML = renderAvatar(chat, co, 42).replace('<div ', '<div id="h-av" ');
-    document.getElementById('h-name').innerHTML = (co?.nick || chat) + ' ' + (co?.b || '');
-    document.getElementById('h-sub').innerText = (co?.tag || '') + ' (профиль)';
-  }
-
-  const box = document.getElementById('msgs');
-  box.innerHTML = currentMsgs.map(m => {
-    const out = m.s === me, so = db.users[m.s], sName = so?.nick || m.s, sb = so?.b || '';
-    const snd = !out ? el('div', 'm-snd', sName + ' ' + sb) : '';
-    const cls = 'msg ' + (out?'out':'in'), tm = el('div', 'm-time', m.time);
-    if (m.type === 'gift') return el('div', cls, el('div', 'gift ' + (m.v?'vip':''), snd + el('div', 'g-ico', m.e) + el('b', '', m.t) + el('div', '', 'От: ' + sName) + tm));
-    if (m.type === 'voice') {
-      const audTag = document.createElement('audio');
-      audTag.setAttribute('controls', '');
-      audTag.src = m.audio;
-      return el('div', cls, snd + audTag.outerHTML + tm);
-    }
-    return el('div', cls, snd + el('div', '', m.t) + tm);
-  }).join('');
-  box.scrollTop = box.scrollHeight;
+lastRenderHash = newHash;
+document.getElementById('me').innerHTML = renderAvatar(me, myObj, 36) + el('div', '', el('b', '', myObj.nick + ' ' + myObj.b) + el('div', '', myObj.gems + ' 💎 ' + myObj.tag));
+let list = '';
+if (q) {
+const found = Object.keys(db.users).filter(u => u !== me && (db.users[u].tag.toLowerCase().includes(q) || db.users[u].nick.toLowerCase().includes(q)));
+list = found.length ? found.map(u => {
+const uo = db.users[u];
+return '' + renderAvatar(u, uo) + el('div', '', el('b', '', uo.nick + ' ' + uo.b) + el('div', '', uo.tag)) + '';
+}).join('') : el('div', '', 'Никого не найдено');
+} else {
+list = '' + el('div', 'av', '🌍') + el('div', '', el('b', '', 'Общий чат') + el('div', '', 'Открытый канал')) + '';
+(myObj.contacts || new Array()).forEach(u => {
+const uo = db.users[u];
+if (uo) list += '' + renderAvatar(u, uo) + el('div', '', el('b', '', uo.nick + ' ' + uo.b) + el('div', '', uo.tag)) + '';
+});
+}
+document.getElementById('c-list').innerHTML = list;
+const hAv = document.getElementById('h-av'), hBar = document.getElementById('c-head-bar'), hSub = document.getElementById('h-sub');
+if (chat === 'general') {
+hBar.style.cursor = 'default';
+hAv.outerHTML = '🌍';
+document.getElementById('h-name').innerText = 'Общий чат';
+hSub.style.color = 'var(--mut)';
+hSub.innerText = 'все пользователи';
+} else {
+const co = db.users[chat];
+hBar.style.cursor = 'pointer';
+hAv.outerHTML = renderAvatar(chat, co, 42).replace('<div ', '<div id="h-av" ');
+document.getElementById('h-name').innerHTML = (co?.nick || chat) + ' ' + (co?.b || '');
+if (isPeerTyping) {
+hSub.style.color = '#2ecc71';
+hSub.innerText = 'печатает...';
+} else {
+hSub.style.color = 'var(--mut)';
+hSub.innerText = (co?.tag || '') + ' (профиль)';
+}
+}
+const box = document.getElementById('msgs');
+box.innerHTML = currentMsgs.map(m => {
+const out = m.s === me, so = db.users[m.s], sName = so?.nick || m.s, sb = so?.b || '';
+const snd = !out ? el('div', 'm-snd', sName + ' ' + sb) : '';
+const cls = 'msg ' + (out?'out':'in'), tm = el('div', 'm-time', m.time);
+if (m.type === 'gift') return el('div', cls, el('div', 'gift ' + (m.v?'vip':''), snd + el('div', 'g-ico', m.e) + el('b', '', m.t) + el('div', '', 'От: ' + sName) + tm));
+if (m.type === 'voice') {
+const audTag = document.createElement('audio');
+audTag.setAttribute('controls', '');
+audTag.src = m.audio;
+return el('div', cls, snd + audTag.outerHTML + tm);
+}
+return el('div', cls, snd + el('div', '', m.t) + tm);
+}).join('');
+box.scrollTop = box.scrollHeight;
 }

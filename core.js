@@ -19,6 +19,7 @@ const GIFTS = [
 let me = '', chat = 'general', authMode = 'in';
 let mediaRec = null, audioChunks = [];
 let isSyncing = false, isSaving = false, lastRenderHash = '';
+let pendingMutators = [], saveTimer = null;
 
 let cacheDB = {
   users: {
@@ -33,13 +34,12 @@ let cacheDB = {
 function fixArrays(d) {
   if (!d || !d.users) return cacheDB;
   Object.values(d.users).forEach(u => {
-    delete u.av; // Удаляем тяжелые старые аватарки из базы
+    delete u.av;
     if (!Array.isArray(u.contacts)) u.contacts = [];
     if (!Array.isArray(u.inv)) u.inv = [];
     if (!Array.isArray(u.showcase)) u.showcase = [];
   });
   if (!Array.isArray(d.msgs)) d.msgs = [];
-  // Удаляем тяжелые картинки из чата и оставляем только последние 150 сообщений
   d.msgs = d.msgs.filter(m => m.type !== 'img').slice(-150);
   if (!Array.isArray(d.market)) d.market = [];
   return d;
@@ -61,7 +61,7 @@ async function fetchWithTimeout(url, options = {}, ms = 7000) {
 }
 
 async function syncFromCloud() {
-  if (isSaving || isSyncing || !me) return;
+  if (isSaving || isSyncing || pendingMutators.length > 0 || !me) return;
   isSyncing = true;
   try {
     const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 6000);
@@ -76,11 +76,11 @@ async function syncFromCloud() {
   }
 }
 
-async function saveDB(dbOrMutator) {
-  while (isSaving) {
-    await new Promise(r => setTimeout(r, 150));
-  }
+async function flushSaveQueue() {
+  if (isSaving || pendingMutators.length === 0) return;
   isSaving = true;
+  const batch = pendingMutators.splice(0, pendingMutators.length);
+
   try {
     let fresh = cacheDB;
     try {
@@ -91,12 +91,11 @@ async function saveDB(dbOrMutator) {
       }
     } catch (e) {}
 
-    if (typeof dbOrMutator === 'function') {
-      dbOrMutator(fresh);
-      cacheDB = fixArrays(fresh);
-    } else {
-      cacheDB = fixArrays(dbOrMutator);
-    }
+    batch.forEach(fn => {
+      if (typeof fn === 'function') fn(fresh);
+      else fresh = fn;
+    });
+    cacheDB = fixArrays(fresh);
 
     const postRes = await fetchWithTimeout(BIN_URL, {
       method: 'POST',
@@ -104,18 +103,52 @@ async function saveDB(dbOrMutator) {
       body: JSON.stringify(cacheDB)
     }, 8000);
 
-    if (!postRes.ok) {
-      alert('Ошибка сервера базы данных: ' + postRes.status);
+    if (postRes.status === 429) {
+      // Сервер просит подождать — возвращаем задачи в очередь и пробуем через 2.5 сек
+      pendingMutators.unshift(...batch);
+      setTimeout(flushSaveQueue, 2500);
     }
     if (me) render(true);
   } catch (e) {
-    alert('Слабый интернет или сервер перегружен. Попробуйте еще раз.');
+    pendingMutators.unshift(...batch);
+    setTimeout(flushSaveQueue, 2500);
   } finally {
     isSaving = false;
+    if (pendingMutators.length > 0 && !saveTimer) {
+      saveTimer = setTimeout(() => { saveTimer = null; flushSaveQueue(); }, 1200);
+    }
   }
 }
 
-setInterval(syncFromCloud, 3000);
+function saveDB(dbOrMutator, immediate = false) {
+  // Мгновенно применяем изменения локально, чтобы интерфейс не тормозил
+  if (typeof dbOrMutator === 'function') {
+    dbOrMutator(cacheDB);
+    cacheDB = fixArrays(cacheDB);
+  } else {
+    cacheDB = fixArrays(dbOrMutator);
+  }
+  if (me) render(true);
+
+  pendingMutators.push(dbOrMutator);
+
+  if (immediate) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    return flushSaveQueue();
+  }
+
+  // Группируем частые клики в один запрос раз в 1.2 секунды
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    flushSaveQueue();
+  }, 1200);
+
+  return Promise.resolve();
+}
+
+setInterval(syncFromCloud, 3500);
 
 const isF = u => getDB().users[u]?.role === 'founder';
 const cKey = t => t === 'general' ? 'general' : [me, t].sort().join('__');
@@ -173,7 +206,7 @@ async function submitAuth() {
     err.innerText = 'Создание аккаунта...';
     await saveDB(d => {
       d.users[login] = { pass, nick: login, tag: genTag(d), b: '', role: 'user', contacts: [], gems: 100, inv: [], showcase: [] };
-    });
+    }, true);
     err.innerText = '';
     enter(login);
   } else {
@@ -265,20 +298,21 @@ async function toggleVoice() {
 function buyAndSendGift(giftId) {
   const gift = GIFTS.find(g => g.id === giftId);
   if (!gift) return;
-  const targetChat = chat;
-  saveDB(db => {
-    const sender = db.users[me];
-    if (!sender || sender.gems < gift.p) {
-      alert('Нужно ' + gift.p + ' 💎');
-      return;
-    }
-    sender.gems -= gift.p;
-    ensureContact(db, targetChat);
-    const newGift = { uid: Date.now() + Math.random(), e: gift.e, t: gift.t, v: gift.v, from: sender.nick };
-    if (targetChat !== 'general' && db.users[targetChat]) db.users[targetChat].inv.push(newGift);
-    else { newGift.from = 'Магазин'; sender.inv.push(newGift); }
-    const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-    db.msgs.push({ id: Date.now(), c: cKey(targetChat), s: me, e: gift.e, t: gift.t, v: gift.v, time: now, type: 'gift' });
-    closeMod();
-  });
+  const senderLocal = getDB().users[me];
+  if (!senderLocal || senderLocal.gems < gift.p) {
+return alert('Нужно ' + gift.p + ' 💎');
+}
+const targetChat = chat;
+closeMod();
+saveDB(db => {
+const sender = db.users[me];
+if (!sender || sender.gems < gift.p) return;
+sender.gems -= gift.p;
+ensureContact(db, targetChat);
+const newGift = { uid: Date.now() + Math.random(), e: gift.e, t: gift.t, v: gift.v, from: sender.nick };
+if (targetChat !== 'general' && db.users[targetChat]) db.users[targetChat].inv.push(newGift);
+else { newGift.from = 'Магазин'; sender.inv.push(newGift); }
+const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: gift.e, t: gift.t, v: gift.v, time: now, type: 'gift' });
+});
 }

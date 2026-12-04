@@ -1,5 +1,10 @@
 const el = (tag, cls, html) => '<' + tag + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</' + tag + '>';
 
+const rarBadge = rCode => {
+  const info = RARITY[rCode] || RARITY.common;
+  return '<div class="rar-tag" style="background:' + info.color + '22;color:' + info.color + ';border:1px solid ' + info.color + '66">' + info.name + '</div>';
+};
+
 function openProfile() {
   const u = getDB().users[me];
   const sc = (u.showcase || []).map(x => el('span', '', x.e)).join(' ');
@@ -15,13 +20,48 @@ function openProfile() {
   );
 }
 
+function openCreateGroup() {
+  const db = getDB();
+  const others = Object.keys(db.users).filter(u => u !== me);
+  const list = others.length ? others.map(u => {
+    const uo = db.users[u];
+    return '<label class="chk-row"><input type="checkbox" class="grp-chk" value="' + u + '"> ' + uo.nick + ' (' + uo.tag + ')</label>';
+  }).join('') : el('div', '', 'Пока нет других пользователей');
+
+  showModal(
+    el('div', 'm-top', el('b', '', '👥 Создать группу') + '<button class="ico" onclick="closeMod()">✕</button>') +
+    el('label', '', 'Название группы:') +
+    '<input type="text" id="grp-name" placeholder="Например: Клан победителей" maxlength="25">' +
+    el('div', '', 'Выберите участников:') +
+    '<div style="max-height:200px;overflow-y:auto;margin:8px 0">' + list + '</div>' +
+    '<button class="btn" onclick="createGroupNow()">Создать группу</button>'
+  );
+}
+
 function openUserProfile() {
   if (chat === 'general') return;
-  const u = getDB().users[chat];
+  const db = getDB();
+
+  if (isGrp(chat)) {
+    const g = db.groups?.[chat];
+    if (!g) return;
+    const memHtml = (g.members || []).map(m => {
+      const uo = db.users[m];
+      return el('div', 'u-row', (uo ? uo.nick + ' ' + (uo.b || '') + ' (' + uo.tag + ')' : m) + (m === g.owner ? ' 👑 Создатель' : ''));
+    }).join('');
+    showModal(
+      el('div', 'm-top', el('b', '', '👥 ' + g.name) + '<button class="ico" onclick="closeMod()">✕</button>') +
+      el('div', '', 'Участников: ' + (g.members || []).length) +
+      '<div style="margin-top:10px">' + memHtml + '</div>'
+    );
+    return;
+  }
+
+  const u = db.users[chat];
   if (!u) return;
   const sc = u.showcase || [];
   const scHtml = sc.length
-    ? sc.map(x => el('div', 'g-opt', el('div', '', x.e) + el('b', '', x.t))).join('')
+    ? sc.map(x => el('div', 'g-opt', rarBadge(x.r) + el('div', '', x.e) + el('b', '', x.t))).join('')
     : el('div', '', 'Подарки не закреплены');
 
   const giftBtn = '<button class="btn" style="margin:10px 0" onclick="openGifts(\'inv\')">🎁 Подарить из инвентаря</button>';
@@ -61,13 +101,14 @@ function toggleShowcase(idx) {
 
 function openInv() {
   const u = getDB().users[me], sc = u.showcase || [];
+  const canGift = chat !== 'general' && !isGrp(chat);
   const items = u.inv.length ? u.inv.map((item, idx) => {
     const pin = sc.some(x => x.uid === item.uid);
     const btn = '<button class="sm-btn" onclick="toggleShowcase(' + idx + ')">' + (pin ? 'Убрать' : '📌 В профиль') + '</button>';
-    const giftBtn = chat !== 'general'
+    const giftBtn = canGift
       ? '<button class="sm-btn" style="background:#27ae60;margin-top:4px" onclick="sendGiftFromInv(' + idx + ')">🎁 Подарить</button>'
       : '';
-    return el('div', 'g-opt', el('div', '', item.e) + el('b', '', item.t) + el('div', '', 'От: ' + item.from) + btn + '<br>' + giftBtn);
+    return el('div', 'g-opt', rarBadge(item.r) + el('div', '', item.e) + el('b', '', item.t) + el('div', '', 'От: ' + item.from) + btn + '<br>' + giftBtn);
   }).join('') : el('div', '', 'Инвентарь пуст');
 
   showModal(el('div', 'm-top', el('b', '', '🎒 Мои подарки') + '<button class="ico" onclick="closeMod()">✕</button>') + el('div', 'g-grid', items));
@@ -83,12 +124,12 @@ function openMarket(tab = 'buy') {
         const btn = lot.seller === me
           ? '<button class="sm-btn" style="background:#922b21" onclick="cancelLot(' + lot.id + ')">Снять</button>'
           : '<button class="sm-btn" onclick="buyLot(' + lot.id + ')">Купить</button>';
-        return el('div', 'g-opt', el('div', '', lot.item.e) + el('b', '', lot.item.t) + el('div', '', seller) + el('div', 'price-tag', lot.price + ' 💎') + btn);
+        return el('div', 'g-opt', rarBadge(lot.item.r) + el('div', '', lot.item.e) + el('b', '', lot.item.t) + el('div', '', seller) + el('div', 'price-tag', lot.price + ' 💎') + btn);
       }).join(''));
   } else {
     const inv = db.users[me].inv;
     body = !inv.length ? el('div', '', 'Нет подарков для продажи') :
-      inv.map((item, idx) => el('div', 'u-row', item.e + ' ' + item.t + ' <input type="number" id="sell-p-' + idx + '" placeholder="Цена" min="1" style="width:80px"> <button class="sm-btn" onclick="listLot(' + idx + ')">Продать</button>')).join('');
+      inv.map((item, idx) => el('div', 'u-row', item.e + ' ' + item.t + ' (' + (RARITY[item.r]?.name || 'Обычный') + ') <input type="number" id="sell-p-' + idx + '" placeholder="Цена" min="1" style="width:80px"> <button class="sm-btn" onclick="listLot(' + idx + ')">Продать</button>')).join('');
   }
   const tabs = el('div', 'tabs',
     '<button class="tab ' + (tab==='buy'?'act':'') + '" onclick="openMarket(\'buy\')">Купить</button>' +
@@ -96,7 +137,6 @@ function openMarket(tab = 'buy') {
   );
   showModal(el('div', 'm-top', el('b', '', '🏪 Рынок (' + db.users[me].gems + ' 💎)') + '<button class="ico" onclick="closeMod()">✕</button>') + tabs + body);
 }
-
 function listLot(idx) {
   const price = parseInt(document.getElementById('sell-p-' + idx).value);
   if (!price || price < 1) return alert('Укажи цену!');
@@ -138,19 +178,20 @@ function buyLot(id) {
 
 function openGifts(tab = 'shop') {
   const db = getDB();
-  const tabs = chat !== 'general' ? el('div', 'tabs',
+  const canInv = chat !== 'general' && !isGrp(chat);
+  const tabs = canInv ? el('div', 'tabs',
     '<button class="tab ' + (tab==='shop'?'act':'') + '" onclick="openGifts(\'shop\')">Магазин</button>' +
     '<button class="tab ' + (tab==='inv'?'act':'') + '" onclick="openGifts(\'inv\')">Из инвентаря (' + db.users[me].inv.length + ')</button>'
   ) : '';
 
   let body = '';
-  if (tab === 'inv' && chat !== 'general') {
+  if (tab === 'inv' && canInv) {
     const inv = db.users[me].inv;
     body = inv.length
-      ? el('div', 'g-grid', inv.map((item, idx) => '<div class="g-opt" onclick="sendGiftFromInv(' + idx + ')">' + el('div', '', item.e) + el('b', '', item.t) + el('div', 'price-tag', 'Подарить 🎁') + '</div>').join(''))
+      ? el('div', 'g-grid', inv.map((item, idx) => '<div class="g-opt" onclick="sendGiftFromInv(' + idx + ')">' + rarBadge(item.r) + el('div', '', item.e) + el('b', '', item.t) + el('div', 'price-tag', 'Подарить 🎁') + '</div>').join(''))
       : el('div', '', 'В инвентаре пусто');
   } else {
-    const grid = GIFTS.map(g => '<div class="g-opt" onclick="buyAndSendGift(\'' + g.id + '\')">' + el('div', '', g.e) + el('div', '', g.t) + el('div', 'price-tag', g.p + ' 💎') + '</div>').join('');
+    const grid = GIFTS.map(g => '<div class="g-opt" onclick="buyAndSendGift(\'' + g.id + '\')">' + rarBadge(g.r) + el('div', '', g.e) + el('div', '', g.t) + el('div', 'price-tag', g.p + ' 💎') + '</div>').join('');
     body = el('div', 'g-grid', grid);
   }
 
@@ -166,10 +207,10 @@ function grantGift(u) {
   if (!isF(me)) return;
   const gift = GIFTS.find(g => g.id === document.getElementById('adm-g-' + u).value);
   saveDB(db => {
-    db.users[u].inv.push({ uid: Date.now() + Math.random(), e: gift.e, t: gift.t, v: gift.v, from: 'Основатель ⚜️' });
+    db.users[u].inv.push({ uid: Date.now() + Math.random(), e: gift.e, t: gift.t, r: gift.r || 'common', from: 'Основатель ⚜️' });
     if (u !== me) {
       const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-      db.msgs.push({ id: Date.now(), c: cKey(u), s: me, e: gift.e, t: gift.t, v: gift.v, time: now, type: 'gift' });
+      db.msgs.push({ id: Date.now(), c: cKey(u), s: me, e: gift.e, t: gift.t, r: gift.r || 'common', time: now, type: 'gift' });
     }
   }).then(() => alert('Выдано: ' + gift.t));
 }
@@ -177,7 +218,7 @@ function grantGift(u) {
 function openAdmin() {
   if (!isF(me)) return;
   const db = getDB();
-  const opts = GIFTS.map(g => el('option', '', g.e + ' ' + g.t).replace('<option>', '<option value="' + g.id + '">')).join('');
+  const opts = GIFTS.map(g => el('option', '', g.e + ' ' + g.t + ' (' + (RARITY[g.r]?.name || 'Обычный') + ')').replace('<option>', '<option value="' + g.id + '">')).join('');
   const list = Object.keys(db.users).map(u => {
     const uo = db.users[u], cb = uo.b;
     const btns = Object.keys(BADGES).map(b => '<button class="' + (cb===b?'sel':'') + '" onclick="setB(\'' + u + '\',\'' + b + '\')">' + (b||'✖️') + '</button>').join('');
@@ -196,12 +237,14 @@ function render(force = false) {
 
   const q = document.getElementById('search-in').value.trim().toLowerCase();
   const currentMsgs = db.msgs.filter(m => m.c === cKey(chat));
-  const peerTypeTime = chat !== 'general' ? (db.typing?.[cKey(chat) + '__' + chat] || 0) : 0;
+  const peerTypeTime = (chat !== 'general' && !isGrp(chat)) ? (db.typing?.[cKey(chat) + '__' + chat] || 0) : 0;
   const isPeerTyping = (Date.now() - peerTypeTime) < 4000;
+  const myGroups = Object.values(db.groups || {}).filter(g => Array.isArray(g.members) && g.members.includes(me));
 
-  const newHash = JSON.stringify({ me, chat, q, myObj, chatUser: db.users[chat], msgs: currentMsgs, isPeerTyping });
+  const newHash = JSON.stringify({ me, chat, q, myObj, chatUser: db.users[chat], myGroups, msgs: currentMsgs, isPeerTyping });
   if (!force && newHash === lastRenderHash) return;
   lastRenderHash = newHash;
+
   document.getElementById('me').innerHTML = renderAvatar(me, myObj, 36) + el('div', '', el('b', '', myObj.nick + ' ' + myObj.b) + el('div', '', myObj.gems + ' 💎 ' + myObj.tag));
 
   const cList = document.getElementById('c-list');
@@ -227,6 +270,9 @@ function render(force = false) {
     }
   } else {
     makeItem(el('div', 'av', '🌍'), 'Общий чат', 'Открытый канал', chat === 'general', () => openChat('general'));
+    myGroups.forEach(g => {
+      makeItem(el('div', 'av grp', '👥'), g.name, 'Группа · ' + g.members.length + ' уч.', chat === g.id, () => openChat(g.id));
+    });
     (myObj.contacts || []).forEach(u => {
       const uo = db.users[u];
       if (uo) {
@@ -242,6 +288,13 @@ function render(force = false) {
     document.getElementById('h-name').innerText = 'Общий чат';
     hSub.style.color = 'var(--mut)';
     hSub.innerText = 'все пользователи';
+  } else if (isGrp(chat)) {
+    const g = db.groups?.[chat];
+    hBar.style.cursor = 'pointer';
+    hAv.outerHTML = '<div class="av grp" id="h-av">👥</div>';
+    document.getElementById('h-name').innerText = g?.name || 'Группа';
+    hSub.style.color = 'var(--mut)';
+    hSub.innerText = (g?.members?.length || 1) + ' участников (инфо)';
   } else {
     const co = db.users[chat];
     hBar.style.cursor = 'pointer';
@@ -261,7 +314,10 @@ function render(force = false) {
     const out = m.s === me, so = db.users[m.s], sName = so?.nick || m.s, sb = so?.b || '';
     const snd = !out ? el('div', 'm-snd', sName + ' ' + sb) : '';
     const cls = 'msg ' + (out ? 'out' : 'in'), tm = el('div', 'm-time', m.time);
-    if (m.type === 'gift') return el('div', cls, el('div', 'gift ' + (m.v ? 'vip' : ''), snd + el('div', 'g-ico', m.e) + el('b', '', m.t) + el('div', '', 'От: ' + sName) + tm));
+    if (m.type === 'gift') {
+      const rInfo = RARITY[m.r] || RARITY.common;
+      return el('div', cls, el('div', 'gift ' + rInfo.cls, snd + rarBadge(m.r) + el('div', 'g-ico', m.e) + el('b', '', m.t) + el('div', '', 'От: ' + sName) + tm));
+    }
     if (m.type === 'voice') {
       const audTag = document.createElement('audio');
       audTag.setAttribute('controls', '');

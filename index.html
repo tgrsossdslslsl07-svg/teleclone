@@ -111,7 +111,7 @@
   <div class="msgs" id="msgs"></div>
   <div class="in-area">
     <button class="ico" onclick="openGifts()">🎁</button>
-    <input type="text" id="m-in" placeholder="Написать сообщение..." onkeypress="if(event.key==='Enter')sendMsg()">
+    <input type="text" id="m-in" placeholder="Написать сообщение..." oninput="onType()" onkeypress="if(event.key==='Enter')sendMsg()">
     <button class="ico" id="mic-btn" onclick="toggleVoice()">🎤</button>
     <button class="ico" style="color:var(--acc)" onclick="sendMsg()">➤</button>
   </div>

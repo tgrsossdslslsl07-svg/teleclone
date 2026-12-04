@@ -2,7 +2,7 @@ const el = (tag, cls, html) => '<' + tag + (cls ? ' class="' + cls + '"' : '') +
 
 function openProfile() {
   const u = getDB().users[me];
-  const sc = (u.showcase || new Array()).map(x => el('span', '', x.e)).join(' ');
+  const sc = (u.showcase || []).map(x => el('span', '', x.e)).join(' ');
   const scHtml = sc ? el('div', '', 'Витрина подарков: ' + sc) : '';
 
   showModal(
@@ -19,7 +19,7 @@ function openUserProfile() {
   if (chat === 'general') return;
   const u = getDB().users[chat];
   if (!u) return;
-  const sc = u.showcase || new Array();
+  const sc = u.showcase || [];
   const scHtml = sc.length
     ? sc.map(x => el('div', 'g-opt', el('div', '', x.e) + el('b', '', x.t))).join('')
     : el('div', '', 'Подарки не закреплены');
@@ -47,8 +47,8 @@ function saveProfile() {
 function toggleShowcase(idx) {
   saveDB(db => {
     const u = db.users[me];
-    if (!u.showcase) u.showcase = new Array();
-    const item = u.inv.at(idx);
+    if (!u.showcase) u.showcase = [];
+    const item = u.inv[idx];
     if (!item) return;
     const sIdx = u.showcase.findIndex(x => x.uid === item.uid);
     if (sIdx !== -1) u.showcase.splice(sIdx, 1);
@@ -60,7 +60,7 @@ function toggleShowcase(idx) {
 }
 
 function openInv() {
-  const u = getDB().users[me], sc = u.showcase || new Array();
+  const u = getDB().users[me], sc = u.showcase || [];
   const items = u.inv.length ? u.inv.map((item, idx) => {
     const pin = sc.some(x => x.uid === item.uid);
     const btn = '<button class="sm-btn" onclick="toggleShowcase(' + idx + ')">' + (pin ? 'Убрать' : '📌 В профиль') + '</button>';
@@ -101,7 +101,7 @@ function listLot(idx) {
   const price = parseInt(document.getElementById('sell-p-' + idx).value);
   if (!price || price < 1) return alert('Укажи цену!');
   saveDB(db => {
-    const item = db.users[me].inv.splice(idx, 1).at(0);
+    const item = db.users[me].inv.splice(idx, 1)[0];
     if (!item) return;
     if (db.users[me].showcase) db.users[me].showcase = db.users[me].showcase.filter(x => x.uid !== item.uid);
     db.market.push({ id: Date.now(), seller: me, price, item });
@@ -112,7 +112,7 @@ function cancelLot(id) {
   saveDB(db => {
     const idx = db.market.findIndex(l => l.id === id);
     if (idx !== -1) {
-      const removed = db.market.splice(idx, 1).at(0);
+      const removed = db.market.splice(idx, 1)[0];
       if (removed) db.users[me].inv.push(removed.item);
     }
   }).then(() => openMarket('buy'));
@@ -123,7 +123,7 @@ function buyLot(id) {
   saveDB(db => {
     const idx = db.market.findIndex(l => l.id === id);
     if (idx === -1) return alert('Этот лот уже купили или сняли!');
-    const lot = db.market.at(idx);
+    const lot = db.market[idx];
     if (db.users[me].gems < lot.price) return alert('Мало кристаллов!');
     db.users[me].gems -= lot.price;
     if (db.users[lot.seller]) db.users[lot.seller].gems += lot.price;
@@ -160,7 +160,7 @@ function openGifts(tab = 'shop') {
 function setB(u, b) { if (isF(me)) saveDB(db => { db.users[u].b = b; }).then(() => openAdmin()); }
 function addGems(u, a) { if (isF(me)) saveDB(db => { db.users[u].gems += a; }).then(() => openAdmin()); }
 function delU(u) { if (isF(me) && u !== me) saveDB(db => { delete db.users[u]; if (chat === u) chat = 'general'; }).then(() => openAdmin()); }
-function clearMsgs() { if (isF(me)) saveDB(db => { db.msgs = new Array(); }).then(() => closeMod()); }
+function clearMsgs() { if (isF(me)) saveDB(db => { db.msgs = []; }).then(() => closeMod()); }
 
 function grantGift(u) {
   if (!isF(me)) return;
@@ -202,13 +202,12 @@ function render(force = false) {
   const newHash = JSON.stringify({ me, chat, q, myObj, chatUser: db.users[chat], msgs: currentMsgs, isPeerTyping });
   if (!force && newHash === lastRenderHash) return;
   lastRenderHash = newHash;
-
   document.getElementById('me').innerHTML = renderAvatar(me, myObj, 36) + el('div', '', el('b', '', myObj.nick + ' ' + myObj.b) + el('div', '', myObj.gems + ' 💎 ' + myObj.tag));
 
   const cList = document.getElementById('c-list');
   cList.innerHTML = '';
 
-  const makeItem = (id, avHtml, title, sub, isAct, onClickFn) => {
+  const makeItem = (avHtml, title, sub, isAct, onClickFn) => {
     const div = document.createElement('div');
     div.className = 'c-item' + (isAct ? ' act' : '');
     div.innerHTML = avHtml + el('div', '', el('b', '', title) + el('div', '', sub));
@@ -221,17 +220,17 @@ function render(force = false) {
     if (found.length) {
       found.forEach(u => {
         const uo = db.users[u];
-        makeItem(u, renderAvatar(u, uo), uo.nick + ' ' + (uo.b || ''), uo.tag, false, () => startChat(u));
+        makeItem(renderAvatar(u, uo), uo.nick + ' ' + (uo.b || ''), uo.tag, false, () => startChat(u));
       });
     } else {
       cList.innerHTML = el('div', '', 'Никого не найдено');
     }
   } else {
-    makeItem('general', el('div', 'av', '🌍'), 'Общий чат', 'Открытый канал', chat === 'general', () => openChat('general'));
-    (myObj.contacts || new Array()).forEach(u => {
+    makeItem(el('div', 'av', '🌍'), 'Общий чат', 'Открытый канал', chat === 'general', () => openChat('general'));
+    (myObj.contacts || []).forEach(u => {
       const uo = db.users[u];
       if (uo) {
-        makeItem(u, renderAvatar(u, uo), uo.nick + ' ' + (uo.b || ''), uo.tag, chat === u, () => openChat(u));
+        makeItem(renderAvatar(u, uo), uo.nick + ' ' + (uo.b || ''), uo.tag, chat === u, () => openChat(u));
       }
     });
   }
@@ -239,8 +238,7 @@ function render(force = false) {
   const hAv = document.getElementById('h-av'), hBar = document.getElementById('c-head-bar'), hSub = document.getElementById('h-sub');
   if (chat === 'general') {
     hBar.style.cursor = 'default';
-    hAv.className = 'av';
-    hAv.innerHTML = '🌍';
+    hAv.outerHTML = '<div class="av" id="h-av">🌍</div>';
     document.getElementById('h-name').innerText = 'Общий чат';
     hSub.style.color = 'var(--mut)';
     hSub.innerText = 'все пользователи';
@@ -274,4 +272,3 @@ function render(force = false) {
   }).join('');
   box.scrollTop = box.scrollHeight;
 }
-

@@ -1,5 +1,16 @@
 const BIN_URL = 'https://' + 'api.npoint.io/2103af1d737d158bce32';
 
+let isMobileDevice = false;
+function detectDevice() {
+  const uaMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  isMobileDevice = uaMobile || window.innerWidth <= 768;
+  document.body.classList.toggle('is-mobile', isMobileDevice);
+  const badge = document.getElementById('dev-badge');
+  if (badge) badge.innerText = isMobileDevice ? '📱 Мобильная версия' : '💻 Версия для ПК';
+}
+detectDevice();
+window.addEventListener('resize', detectDevice);
+
 const BADGES = {'':'Нет','☑️':'Галочка','⭐':'Premium','👑':'Корона','🛡️':'Модер','🔥':'Топ','⚜️':'Основатель'};
 const GIFTS = [
   {id:'bear', e:'🧸', t:'Плюшевый мишка', p:15, v:0},
@@ -150,7 +161,7 @@ function saveDB(dbOrMutator, immediate = false) {
 setInterval(syncFromCloud, 2500);
 
 const isF = u => getDB().users[u]?.role === 'founder';
-const cKey = t => t === 'general' ? 'general' : [me, t].sort().join('__');
+const cKey = t => t === 'general' ? 'general' : new Array(me, t).sort().join('__');
 
 function showModal(html) {
   document.getElementById('m-content').innerHTML = html;
@@ -218,6 +229,7 @@ async function submitAuth() {
 function enter(login) {
   me = login;
   lastRenderHash = '';
+  detectDevice();
   document.body.classList.remove('mob-chat');
   document.getElementById('auth').style.display = 'none';
   document.getElementById('f-btn').style.display = isF(me) ? 'block' : 'none';
@@ -235,7 +247,9 @@ function logout() {
 
 function openChat(target) {
   chat = target;
-  document.body.classList.add('mob-chat');
+  if (isMobileDevice) {
+    document.body.classList.add('mob-chat');
+  }
   render(true);
 }
 
@@ -293,15 +307,15 @@ async function toggleVoice() {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     mediaRec = new MediaRecorder(stream, { audioBitsPerSecond: 16000 });
     audioChunks = new Array();
-    mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
-    mediaRec.onstop = () => {
-      const blob = new Blob(audioChunks, { type: 'audio/webm' });
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-        const targetChat = chat;
-        saveDB(db => {
-          ensureContact(db, targetChat);
+mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+mediaRec.onstop = () => {
+const blob = new Blob(audioChunks, { type: 'audio/webm' });
+const reader = new FileReader();
+reader.onloadend = () => {
+const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+const targetChat = chat;
+saveDB(db => {
+ensureContact(db, targetChat);
 db.msgs.push({ id: Date.now(), c: cKey(targetChat), s: me, audio: reader.result, time: now, type: 'voice' });
 });
 };
@@ -345,12 +359,12 @@ if (!targetChat || targetChat === 'general') {
 return alert('Зайди в личный чат с другом, чтобы подарить подарок из инвентаря!');
 }
 const myInv = getDB().users[me]?.inv || new Array();
-if (!myInv[idx]) return;
+if (!myInv.at(idx)) return;
 closeMod();
 saveDB(db => {
 const sender = db.users[me];
 const receiver = db.users[targetChat];
-if (!sender || !receiver || !sender.inv[idx]) return;
+if (!sender || !receiver || !sender.inv.at(idx)) return;
 const item = sender.inv.splice(idx, 1).at(0);
 if (!item) return;
 if (sender.showcase) sender.showcase = sender.showcase.filter(x => x.uid !== item.uid);

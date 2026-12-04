@@ -17,31 +17,33 @@ const GIFTS = [
 ];
 
 let me = '', chat = 'general', authMode = 'in';
-let mediaRec = null, audioChunks = [];
+let mediaRec = null, audioChunks = new Array();
 let isSyncing = false, isSaving = false, lastRenderHash = '';
-let pendingMutators = [], saveTimer = null;
+let pendingMutators = new Array(), saveTimer = null, lastTypeSent = 0;
 
 let cacheDB = {
   users: {
-    'Founder': { pass: 'admin123', nick: 'Основатель', tag: '@founder', b: '⚜️', role: 'founder', contacts: [], gems: 999999, inv: [], showcase: [] }
+    'Founder': { pass: 'admin123', nick: 'Основатель', tag: '@founder', b: '⚜️', role: 'founder', contacts: new Array(), gems: 999999, inv: new Array(), showcase: new Array() }
   },
   msgs: [
     { id: 1, c: 'general', s: 'Founder', t: 'Онлайн-чат запущен! Общайтесь с любых устройств 🚀', time: '12:00', type: 'txt' }
   ],
-  market: []
+  market: new Array(),
+  typing: {}
 };
 
 function fixArrays(d) {
   if (!d || !d.users) return cacheDB;
   Object.values(d.users).forEach(u => {
     delete u.av;
-    if (!Array.isArray(u.contacts)) u.contacts = [];
-    if (!Array.isArray(u.inv)) u.inv = [];
-    if (!Array.isArray(u.showcase)) u.showcase = [];
+    if (!Array.isArray(u.contacts)) u.contacts = new Array();
+    if (!Array.isArray(u.inv)) u.inv = new Array();
+    if (!Array.isArray(u.showcase)) u.showcase = new Array();
   });
-  if (!Array.isArray(d.msgs)) d.msgs = [];
+  if (!Array.isArray(d.msgs)) d.msgs = new Array();
   d.msgs = d.msgs.filter(m => m.type !== 'img').slice(-150);
-  if (!Array.isArray(d.market)) d.market = [];
+  if (!Array.isArray(d.market)) d.market = new Array();
+  if (!d.typing || typeof d.typing !== 'object') d.typing = {};
   return d;
 }
 
@@ -104,7 +106,6 @@ async function flushSaveQueue() {
     }, 8000);
 
     if (postRes.status === 429) {
-      // Сервер просит подождать — возвращаем задачи в очередь и пробуем через 2.5 сек
       pendingMutators.unshift(...batch);
       setTimeout(flushSaveQueue, 2500);
     }
@@ -121,7 +122,6 @@ async function flushSaveQueue() {
 }
 
 function saveDB(dbOrMutator, immediate = false) {
-  // Мгновенно применяем изменения локально, чтобы интерфейс не тормозил
   if (typeof dbOrMutator === 'function') {
     dbOrMutator(cacheDB);
     cacheDB = fixArrays(cacheDB);
@@ -138,17 +138,16 @@ function saveDB(dbOrMutator, immediate = false) {
     return flushSaveQueue();
   }
 
-  // Группируем частые клики в один запрос раз в 1.2 секунды
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
     flushSaveQueue();
-  }, 1200);
+  }, 1000);
 
   return Promise.resolve();
 }
 
-setInterval(syncFromCloud, 3500);
+setInterval(syncFromCloud, 2500);
 
 const isF = u => getDB().users[u]?.role === 'founder';
 const cKey = t => t === 'general' ? 'general' : [me, t].sort().join('__');
@@ -205,7 +204,7 @@ async function submitAuth() {
     if (db.users[login]) return err.innerText = 'Этот логин уже занят!';
     err.innerText = 'Создание аккаунта...';
     await saveDB(d => {
-      d.users[login] = { pass, nick: login, tag: genTag(d), b: '', role: 'user', contacts: [], gems: 100, inv: [], showcase: [] };
+      d.users[login] = { pass, nick: login, tag: genTag(d), b: '', role: 'user', contacts: new Array(), gems: 100, inv: new Array(), showcase: new Array() };
     }, true);
     err.innerText = '';
     enter(login);
@@ -243,15 +242,30 @@ function startChat(u) {
   render(true);
 }
 
+function onType() {
+  if (!me || chat === 'general') return;
+  const now = Date.now();
+  if (now - lastTypeSent < 2200) return;
+  lastTypeSent = now;
+  const key = cKey(chat) + '__' + me;
+  saveDB(db => {
+    if (!db.typing) db.typing = {};
+    db.typing[key] = now;
+  });
+}
+
 function sendMsg() {
   const inp = document.getElementById('m-in'), t = inp.value.trim();
   if (!t || !me) return;
   inp.value = '';
+  lastTypeSent = 0;
   const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
   const targetChat = chat;
+  const typeKey = cKey(targetChat) + '__' + me;
   saveDB(db => {
     ensureContact(db, targetChat);
-    db.msgs.push({ id: Date.now(), c: cKey(targetChat), s: me, t, time: now, type: 'txt' });
+    if (db.typing) delete db.typing[typeKey];
+    db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, t, time: now, type: 'txt' });
   });
 }
 
@@ -268,7 +282,7 @@ async function toggleVoice() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     mediaRec = new MediaRecorder(stream, { audioBitsPerSecond: 16000 });
-    audioChunks = [];
+    audioChunks = new Array();
     mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
     mediaRec.onstop = () => {
       const blob = new Blob(audioChunks, { type: 'audio/webm' });
@@ -284,22 +298,21 @@ async function toggleVoice() {
       reader.readAsDataURL(blob);
       stream.getTracks().forEach(tr => tr.stop());
     };
-    mediaRec.start();
-    btn.classList.add('rec-act');
-    setTimeout(() => {
-      if (mediaRec && mediaRec.state === 'recording') {
-        mediaRec.stop();
-        btn.classList.remove('rec-act');
-      }
-    }, 10000);
-  } catch (err) { alert('Нет доступа к микрофону!'); }
+mediaRec.start();
+btn.classList.add('rec-act');
+setTimeout(() => {
+if (mediaRec && mediaRec.state === 'recording') {
+mediaRec.stop();
+btn.classList.remove('rec-act');
 }
-
+}, 10000);
+} catch (err) { alert('Нет доступа к микрофону!'); }
+}
 function buyAndSendGift(giftId) {
-  const gift = GIFTS.find(g => g.id === giftId);
-  if (!gift) return;
-  const senderLocal = getDB().users[me];
-  if (!senderLocal || senderLocal.gems < gift.p) {
+const gift = GIFTS.find(g => g.id === giftId);
+if (!gift) return;
+const senderLocal = getDB().users[me];
+if (!senderLocal || senderLocal.gems < gift.p) {
 return alert('Нужно ' + gift.p + ' 💎');
 }
 const targetChat = chat;
@@ -314,5 +327,28 @@ if (targetChat !== 'general' && db.users[targetChat]) db.users[targetChat].inv.p
 else { newGift.from = 'Магазин'; sender.inv.push(newGift); }
 const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
 db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: gift.e, t: gift.t, v: gift.v, time: now, type: 'gift' });
+});
+}
+function sendGiftFromInv(idx, targetUser = null) {
+const targetChat = targetUser || chat;
+if (!targetChat || targetChat === 'general') {
+return alert('Зайди в личный чат с другом, чтобы подарить подарок из инвентаря!');
+}
+const myInv = getDB().users[me]?.inv || new Array();
+if (!myInv[idx]) return;
+closeMod();
+saveDB(db => {
+const sender = db.users[me];
+const receiver = db.users[targetChat];
+if (!sender || !receiver || !sender.inv[idx]) return;
+const spliced = sender.inv.splice(idx, 1);
+const item = spliced.at(0);
+if (!item) return;
+if (sender.showcase) sender.showcase = sender.showcase.filter(x => x.uid !== item.uid);
+item.from = sender.nick;
+receiver.inv.push(item);
+ensureContact(db, targetChat);
+const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: item.e, t: item.t, v: item.v, time: now, type: 'gift' });
 });
 }

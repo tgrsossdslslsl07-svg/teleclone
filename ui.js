@@ -3,7 +3,7 @@ const el = (tag, cls, html) => '<' + tag + (cls ? ' class="' + cls + '"' : '') +
 function openProfile() {
   const u = getDB().users[me];
   const sc = (u.showcase || []).map(x => el('span', '', x.e)).join(' ');
-  const scHtml = sc ? el('div', '', 'Витрина: ' + sc) : '';
+  const scHtml = sc ? el('div', '', 'Витрина подарков: ' + sc) : '';
 
   showModal(
     el('div', 'm-top', el('b', '', 'Настройки профиля ⚙️') + '<button class="ico" onclick="closeMod()">✕</button>') +
@@ -11,9 +11,7 @@ function openProfile() {
     scHtml +
     el('label', '', 'Отображаемый ник:') +
     '<input type="text" id="prof-nick" value="' + u.nick + '" maxlength="20">' +
-    el('label', '', 'Загрузить аватарку:') +
-    '<input type="file" id="prof-av" accept="image/*" style="margin:8px 0 15px;font-size:13px">' +
-    '<button class="btn" onclick="saveProfile()">Сохранить</button>'
+    '<button class="btn" onclick="saveProfile()">Сохранить ник</button>'
   );
 }
 
@@ -36,32 +34,11 @@ function openUserProfile() {
 
 function saveProfile() {
   const newNick = document.getElementById('prof-nick').value.trim();
-  const file = document.getElementById('prof-av').files[0];
-  if (file) {
-    const r = new FileReader();
-    r.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 120;
-        canvas.height = 120;
-        canvas.getContext('2d').drawImage(img, 0, 0, 120, 120);
-        const smallAv = canvas.toDataURL('image/jpeg', 0.7);
-        saveDB(db => {
-          if (newNick) db.users[me].nick = newNick;
-          db.users[me].av = smallAv;
-        });
-        closeMod();
-      };
-      img.src = e.target.result;
-    };
-    r.readAsDataURL(file);
-  } else {
-    saveDB(db => {
-      if (newNick) db.users[me].nick = newNick;
-    });
-    closeMod();
-  }
+  if (!newNick) return alert('Введи никнейм!');
+  saveDB(db => {
+    db.users[me].nick = newNick;
+  });
+  closeMod();
 }
 
 function toggleShowcase(idx) {
@@ -132,16 +109,21 @@ function cancelLot(id) {
 }
 
 function buyLot(id) {
+  let bought = false;
   saveDB(db => {
     const idx = db.market.findIndex(l => l.id === id);
-    if (idx === -1) return;
+    if (idx === -1) return alert('Этот лот уже купили или сняли!');
     const lot = db.market[idx];
     if (db.users[me].gems < lot.price) return alert('Мало кристаллов!');
     db.users[me].gems -= lot.price;
     if (db.users[lot.seller]) db.users[lot.seller].gems += lot.price;
     db.users[me].inv.push(lot.item);
     db.market.splice(idx, 1);
-  }).then(() => openMarket('buy'));
+    bought = true;
+  }).then(() => {
+    if (bought) alert('Подарок куплен!');
+    openMarket('buy');
+  });
 }
 
 function openGifts() {
@@ -232,13 +214,6 @@ function render(force = false) {
     const snd = !out ? el('div', 'm-snd', sName + ' ' + sb) : '';
     const cls = 'msg ' + (out?'out':'in'), tm = el('div', 'm-time', m.time);
     if (m.type === 'gift') return el('div', cls, el('div', 'gift ' + (m.v?'vip':''), snd + el('div', 'g-ico', m.e) + el('b', '', m.t) + el('div', '', 'От: ' + sName) + tm));
-    if (m.type === 'img') {
-      const imgTag = document.createElement('img');
-      imgTag.src = m.img;
-      imgTag.className = 'chat-img';
-      imgTag.setAttribute('onclick', 'window.open(this.src)');
-      return el('div', cls, snd + imgTag.outerHTML + tm);
-    }
     if (m.type === 'voice') {
       const audTag = document.createElement('audio');
       audTag.setAttribute('controls', '');

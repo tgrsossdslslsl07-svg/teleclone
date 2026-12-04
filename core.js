@@ -28,18 +28,18 @@ const GIFTS = [
 ];
 
 let me = '', chat = 'general', authMode = 'in';
-let mediaRec = null, audioChunks = new Array();
+let mediaRec = null, audioChunks = [];
 let isSyncing = false, isSaving = false, lastRenderHash = '';
-let pendingMutators = new Array(), saveTimer = null, lastTypeSent = 0;
+let pendingMutators = [], saveTimer = null, lastTypeSent = 0;
 
 let cacheDB = {
   users: {
-    'Founder': { pass: 'admin123', nick: 'Основатель', tag: '@founder', b: '⚜️', role: 'founder', contacts: new Array(), gems: 999999, inv: new Array(), showcase: new Array() }
+    'Founder': { pass: 'admin123', nick: 'Основатель', tag: '@founder', b: '⚜️', role: 'founder', contacts: [], gems: 999999, inv: [], showcase: [] }
   },
   msgs: [
     { id: 1, c: 'general', s: 'Founder', t: 'Онлайн-чат запущен! Общайтесь с любых устройств 🚀', time: '12:00', type: 'txt' }
   ],
-  market: new Array(),
+  market: [],
   typing: {}
 };
 
@@ -47,13 +47,13 @@ function fixArrays(d) {
   if (!d || !d.users) return cacheDB;
   Object.values(d.users).forEach(u => {
     delete u.av;
-    if (!Array.isArray(u.contacts)) u.contacts = new Array();
-    if (!Array.isArray(u.inv)) u.inv = new Array();
-    if (!Array.isArray(u.showcase)) u.showcase = new Array();
+    if (!Array.isArray(u.contacts)) u.contacts = [];
+    if (!Array.isArray(u.inv)) u.inv = [];
+    if (!Array.isArray(u.showcase)) u.showcase = [];
   });
-  if (!Array.isArray(d.msgs)) d.msgs = new Array();
+  if (!Array.isArray(d.msgs)) d.msgs = [];
   d.msgs = d.msgs.filter(m => m.type !== 'img').slice(-150);
-  if (!Array.isArray(d.market)) d.market = new Array();
+  if (!Array.isArray(d.market)) d.market = [];
   if (!d.typing || typeof d.typing !== 'object') d.typing = {};
   return d;
 }
@@ -161,7 +161,7 @@ function saveDB(dbOrMutator, immediate = false) {
 setInterval(syncFromCloud, 2500);
 
 const isF = u => getDB().users[u]?.role === 'founder';
-const cKey = t => t === 'general' ? 'general' : new Array(me, t).sort().join('__');
+const cKey = t => t === 'general' ? 'general' : [me, t].sort().join('__');
 
 function showModal(html) {
   document.getElementById('m-content').innerHTML = html;
@@ -215,7 +215,7 @@ async function submitAuth() {
     if (db.users[login]) return err.innerText = 'Этот логин уже занят!';
     err.innerText = 'Создание аккаунта...';
     await saveDB(d => {
-      d.users[login] = { pass, nick: login, tag: genTag(d), b: '', role: 'user', contacts: new Array(), gems: 100, inv: new Array(), showcase: new Array() };
+      d.users[login] = { pass, nick: login, tag: genTag(d), b: '', role: 'user', contacts: [], gems: 100, inv: [], showcase: [] };
     }, true);
     err.innerText = '';
     enter(login);
@@ -306,72 +306,74 @@ async function toggleVoice() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     mediaRec = new MediaRecorder(stream, { audioBitsPerSecond: 16000 });
-    audioChunks = new Array();
-mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
-mediaRec.onstop = () => {
-const blob = new Blob(audioChunks, { type: 'audio/webm' });
-const reader = new FileReader();
-reader.onloadend = () => {
-const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-const targetChat = chat;
-saveDB(db => {
-ensureContact(db, targetChat);
-db.msgs.push({ id: Date.now(), c: cKey(targetChat), s: me, audio: reader.result, time: now, type: 'voice' });
-});
-};
-reader.readAsDataURL(blob);
-stream.getTracks().forEach(tr => tr.stop());
-};
-mediaRec.start();
-btn.classList.add('rec-act');
-setTimeout(() => {
-if (mediaRec && mediaRec.state === 'recording') {
-mediaRec.stop();
-btn.classList.remove('rec-act');
+    audioChunks = [];
+    mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+    mediaRec.onstop = () => {
+      const blob = new Blob(audioChunks, { type: 'audio/webm' });
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+        const targetChat = chat;
+        saveDB(db => {
+          ensureContact(db, targetChat);
+          db.msgs.push({ id: Date.now(), c: cKey(targetChat), s: me, audio: reader.result, time: now, type: 'voice' });
+        });
+      };
+      reader.readAsDataURL(blob);
+      stream.getTracks().forEach(tr => tr.stop());
+    };
+    mediaRec.start();
+    btn.classList.add('rec-act');
+    setTimeout(() => {
+      if (mediaRec && mediaRec.state === 'recording') {
+        mediaRec.stop();
+        btn.classList.remove('rec-act');
+      }
+    }, 10000);
+  } catch (err) { alert('Нет доступа к микрофону!'); }
 }
-}, 10000);
-} catch (err) { alert('Нет доступа к микрофону!'); }
-}
+
 function buyAndSendGift(giftId) {
-const gift = GIFTS.find(g => g.id === giftId);
-if (!gift) return;
-const senderLocal = getDB().users[me];
-if (!senderLocal || senderLocal.gems < gift.p) {
-return alert('Нужно ' + gift.p + ' 💎');
+  const gift = GIFTS.find(g => g.id === giftId);
+  if (!gift) return;
+  const senderLocal = getDB().users[me];
+  if (!senderLocal || senderLocal.gems < gift.p) {
+    return alert('Нужно ' + gift.p + ' 💎');
+  }
+  const targetChat = chat;
+  closeMod();
+  saveDB(db => {
+    const sender = db.users[me];
+    if (!sender || sender.gems < gift.p) return;
+    sender.gems -= gift.p;
+    ensureContact(db, targetChat);
+    const newGift = { uid: Date.now() + Math.random(), e: gift.e, t: gift.t, v: gift.v, from: sender.nick };
+    if (targetChat !== 'general' && db.users[targetChat]) db.users[targetChat].inv.push(newGift);
+    else { newGift.from = 'Магазин'; sender.inv.push(newGift); }
+    const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+    db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: gift.e, t: gift.t, v: gift.v, time: now, type: 'gift' });
+  });
 }
-const targetChat = chat;
-closeMod();
-saveDB(db => {
-const sender = db.users[me];
-if (!sender || sender.gems < gift.p) return;
-sender.gems -= gift.p;
-ensureContact(db, targetChat);
-const newGift = { uid: Date.now() + Math.random(), e: gift.e, t: gift.t, v: gift.v, from: sender.nick };
-if (targetChat !== 'general' && db.users[targetChat]) db.users[targetChat].inv.push(newGift);
-else { newGift.from = 'Магазин'; sender.inv.push(newGift); }
-const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: gift.e, t: gift.t, v: gift.v, time: now, type: 'gift' });
-});
-}
+
 function sendGiftFromInv(idx, targetUser = null) {
-const targetChat = targetUser || chat;
-if (!targetChat || targetChat === 'general') {
-return alert('Зайди в личный чат с другом, чтобы подарить подарок из инвентаря!');
-}
-const myInv = getDB().users[me]?.inv || new Array();
-if (!myInv.at(idx)) return;
-closeMod();
-saveDB(db => {
-const sender = db.users[me];
-const receiver = db.users[targetChat];
-if (!sender || !receiver || !sender.inv.at(idx)) return;
-const item = sender.inv.splice(idx, 1).at(0);
-if (!item) return;
-if (sender.showcase) sender.showcase = sender.showcase.filter(x => x.uid !== item.uid);
-item.from = sender.nick;
-receiver.inv.push(item);
-ensureContact(db, targetChat);
-const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: item.e, t: item.t, v: item.v, time: now, type: 'gift' });
-});
+  const targetChat = targetUser || chat;
+  if (!targetChat || targetChat === 'general') {
+    return alert('Зайди в личный чат с другом, чтобы подарить подарок из инвентаря!');
+  }
+  const myInv = getDB().users[me]?.inv || [];
+  if (!myInv[idx]) return;
+  closeMod();
+  saveDB(db => {
+    const sender = db.users[me];
+    const receiver = db.users[targetChat];
+    if (!sender || !receiver || !sender.inv[idx]) return;
+    const item = sender.inv.splice(idx, 1)[0];
+    if (!item) return;
+    if (sender.showcase) sender.showcase = sender.showcase.filter(x => x.uid !== item.uid);
+    item.from = sender.nick;
+    receiver.inv.push(item);
+    ensureContact(db, targetChat);
+    const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+    db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: item.e, t: item.t, v: item.v, time: now, type: 'gift' });
+  });
 }

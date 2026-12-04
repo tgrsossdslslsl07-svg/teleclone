@@ -1,4 +1,12 @@
-const BIN_URL = 'https://' + 'api.npoint.io/2103af1d737d158bce32';
+const SUPABASE_URL = 'https://kicngrvittukfmsnqunc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Sshh_o7N1Gtbxm_ieRj0gA_dv91RZ5N';
+const DB_ENDPOINT = SUPABASE_URL + '/rest/v1/app_state?id=eq.1';
+
+const sbHeaders = {
+  'apikey': SUPABASE_KEY,
+  'Authorization': 'Bearer ' + SUPABASE_KEY,
+  'Content-Type': 'application/json'
+};
 
 let isMobileDevice = false;
 function detectDevice() {
@@ -49,18 +57,18 @@ const GIFTS = [
 ];
 
 let me = '', chat = 'general', authMode = 'in';
-let mediaRec = null, audioChunks = [];
+let mediaRec = null, audioChunks = new Array();
 let isSyncing = false, isSaving = false, lastRenderHash = '';
-let pendingMutators = [], saveTimer = null, lastTypeSent = 0;
+let pendingMutators = new Array(), saveTimer = null, lastTypeSent = 0, saveRetries = 0;
 
 let cacheDB = {
   users: {
-    'Founder': { pass: 'admin123', nick: 'Основатель', tag: '@founder', b: '⚜️', role: 'founder', contacts: [], gems: 999999, inv: [], showcase: [] }
+    'Founder': { pass: 'admin123', nick: 'Основатель', tag: '@founder', b: '⚜️', role: 'founder', contacts: new Array(), gems: 999999, inv: new Array(), showcase: new Array() }
   },
   msgs: [
-    { id: 1, c: 'general', s: 'Founder', t: 'Онлайн-чат запущен! Общайтесь с любых устройств 🚀', time: '12:00', type: 'txt' }
+    { id: 1, c: 'general', s: 'Founder', t: 'Supabase подключен! Общайтесь без ограничений 🚀', time: '12:00', type: 'txt' }
   ],
-  market: [],
+  market: new Array(),
   groups: {},
   typing: {}
 };
@@ -69,13 +77,25 @@ function fixArrays(d) {
   if (!d || !d.users) return cacheDB;
   Object.values(d.users).forEach(u => {
     delete u.av;
-    if (!Array.isArray(u.contacts)) u.contacts = [];
-    if (!Array.isArray(u.inv)) u.inv = [];
-    if (!Array.isArray(u.showcase)) u.showcase = [];
+    if (!Array.isArray(u.contacts)) u.contacts = new Array();
+    if (!Array.isArray(u.inv)) u.inv = new Array();
+    if (!Array.isArray(u.showcase)) u.showcase = new Array();
   });
-  if (!Array.isArray(d.msgs)) d.msgs = [];
-  d.msgs = d.msgs.filter(m => m.type !== 'img').slice(-150);
-  if (!Array.isArray(d.market)) d.market = [];
+  if (!Array.isArray(d.msgs)) d.msgs = new Array();
+  let cleaned = d.msgs.filter(m => m.type !== 'img').slice(-500);
+  let voiceCount = 0;
+  for (let i = cleaned.length - 1; i >= 0; i--) {
+    if (cleaned.at(i).type === 'voice') {
+      voiceCount++;
+      if (voiceCount > 30) {
+        cleaned.at(i).type = 'txt';
+        cleaned.at(i).t = '🎤 Голосовое сообщение (архив)';
+        delete cleaned.at(i).audio;
+      }
+    }
+  }
+  d.msgs = cleaned;
+  if (!Array.isArray(d.market)) d.market = new Array();
   if (!d.groups || typeof d.groups !== 'object') d.groups = {};
   if (!d.typing || typeof d.typing !== 'object') d.typing = {};
   return d;
@@ -96,14 +116,20 @@ async function fetchWithTimeout(url, options = {}, ms = 7000) {
   }
 }
 
+async function fetchCloudData() {
+  const res = await fetchWithTimeout(DB_ENDPOINT + '&select=data&t=' + Date.now(), { headers: sbHeaders }, 6500);
+  if (!res.ok) return null;
+  const rows = await res.json();
+  const row = Array.isArray(rows) ? rows.at(0) : null;
+  return (row && row.data && row.data.users) ? row.data : null;
+}
+
 async function syncFromCloud() {
   if (isSaving || isSyncing || pendingMutators.length > 0 || !me) return;
   isSyncing = true;
   try {
-    const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 6000);
-    if (!res.ok) return;
-    const data = await res.json();
-    if (data && data.users) {
+    const data = await fetchCloudData();
+    if (data) {
       cacheDB = fixArrays(data);
       render();
     }
@@ -111,7 +137,6 @@ async function syncFromCloud() {
     isSyncing = false;
   }
 }
-
 async function flushSaveQueue() {
   if (isSaving || pendingMutators.length === 0) return;
   isSaving = true;
@@ -120,11 +145,8 @@ async function flushSaveQueue() {
   try {
     let fresh = cacheDB;
     try {
-      const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 6000);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.users) fresh = fixArrays(data);
-      }
+      const cloud = await fetchCloudData();
+      if (cloud) fresh = fixArrays(cloud);
     } catch (e) {}
 
     batch.forEach(fn => {
@@ -133,27 +155,31 @@ async function flushSaveQueue() {
     });
     cacheDB = fixArrays(fresh);
 
-    const postRes = await fetchWithTimeout(BIN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cacheDB)
+    const postRes = await fetchWithTimeout(DB_ENDPOINT, {
+      method: 'PATCH',
+      headers: sbHeaders,
+      body: JSON.stringify({ data: cacheDB })
     }, 8000);
 
-    if (postRes.status === 429) {
-      pendingMutators.unshift(...batch);
-      setTimeout(flushSaveQueue, 2500);
-    }
+    if (!postRes.ok) throw new Error('HTTP ' + postRes.status);
+    saveRetries = 0;
     if (me) render(true);
   } catch (e) {
-    pendingMutators.unshift(...batch);
-    setTimeout(flushSaveQueue, 2500);
+    saveRetries++;
+    if (saveRetries <= 3) {
+      pendingMutators.unshift(...batch);
+      setTimeout(flushSaveQueue, 2000);
+    } else {
+      saveRetries = 0;
+    }
   } finally {
     isSaving = false;
     if (pendingMutators.length > 0 && !saveTimer) {
-      saveTimer = setTimeout(() => { saveTimer = null; flushSaveQueue(); }, 1200);
+      saveTimer = setTimeout(() => { saveTimer = null; flushSaveQueue(); }, 1000);
     }
   }
 }
+
 function saveDB(dbOrMutator, immediate = false) {
   if (typeof dbOrMutator === 'function') {
     dbOrMutator(cacheDB);
@@ -175,12 +201,12 @@ function saveDB(dbOrMutator, immediate = false) {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     flushSaveQueue();
-  }, 1000);
+  }, 800);
 
   return Promise.resolve();
 }
 
-setInterval(syncFromCloud, 2500);
+setInterval(syncFromCloud, 2000);
 
 const isF = u => getDB().users[u]?.role === 'founder';
 const isGrp = c => c && c.startsWith('grp_');
@@ -222,12 +248,13 @@ async function submitAuth() {
   if (!login || !pass) return err.innerText = 'Заполни логин и пароль!';
 
   btn.disabled = true;
-  err.innerText = 'Подключение...';
+  err.innerText = 'Подключение к Supabase...';
   try {
-    const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 7000);
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.users) cacheDB = fixArrays(data);
+    const data = await fetchCloudData();
+    if (data) {
+      cacheDB = fixArrays(data);
+    } else {
+      await saveDB(cacheDB, true);
     }
   } catch (e) {} finally {
     btn.disabled = false;
@@ -238,7 +265,7 @@ async function submitAuth() {
     if (db.users[login]) return err.innerText = 'Этот логин уже занят!';
     err.innerText = 'Создание аккаунта...';
     await saveDB(d => {
-      d.users[login] = { pass, nick: login, tag: genTag(d), b: '', role: 'user', contacts: [], gems: 100, inv: [], showcase: [] };
+      d.users[login] = { pass, nick: login, tag: genTag(d), b: '', role: 'user', contacts: new Array(), gems: 100, inv: new Array(), showcase: new Array() };
     }, true);
     err.innerText = '';
     enter(login);
@@ -304,7 +331,7 @@ function createGroupNow() {
   closeMod();
   saveDB(db => {
     if (!db.groups) db.groups = {};
-    db.groups[gid] = { id: gid, name, owner: me, admins: [], members };
+    db.groups[gid] = { id: gid, name, owner: me, admins: new Array(), members };
     db.msgs.push({ id: Date.now() + Math.random(), c: gid, s: me, t: 'Группа «' + name + '» создана! Участников: ' + members.length, time: now, type: 'txt' });
   });
   openChat(gid);
@@ -314,7 +341,7 @@ function toggleGroupAdmin(gid, targetUser) {
   saveDB(db => {
     const g = db.groups?.[gid];
     if (!g || g.owner !== me || targetUser === me) return;
-    if (!Array.isArray(g.admins)) g.admins = [];
+    if (!Array.isArray(g.admins)) g.admins = new Array();
     const idx = g.admins.indexOf(targetUser);
     if (idx !== -1) g.admins.splice(idx, 1);
     else g.admins.push(targetUser);
@@ -419,7 +446,7 @@ async function toggleVoice() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     mediaRec = new MediaRecorder(stream, { audioBitsPerSecond: 16000 });
-    audioChunks = [];
+    audioChunks = new Array();
     mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
     mediaRec.onstop = () => {
       const blob = new Blob(audioChunks, { type: 'audio/webm' });
@@ -474,14 +501,14 @@ function sendGiftFromInv(idx, targetUser = null) {
   if (!targetChat || targetChat === 'general' || isGrp(targetChat)) {
     return alert('Зайди в личный чат с другом, чтобы подарить подарок из инвентаря!');
   }
-  const myInv = getDB().users[me]?.inv || [];
-  if (!myInv[idx]) return;
+  const myInv = getDB().users[me]?.inv || new Array();
+  if (!myInv.at(idx)) return;
   closeMod();
   saveDB(db => {
     const sender = db.users[me];
     const receiver = db.users[targetChat];
-    if (!sender || !receiver || !sender.inv[idx]) return;
-    const item = sender.inv.splice(idx, 1)[0];
+    if (!sender || !receiver || !sender.inv.at(idx)) return;
+    const item = sender.inv.splice(idx, 1).at(0);
     if (!item) return;
     if (sender.showcase) sender.showcase = sender.showcase.filter(x => x.uid !== item.uid);
     item.from = sender.nick;

@@ -18,11 +18,11 @@ const GIFTS = [
 
 let me = '', chat = 'general', authMode = 'in';
 let mediaRec = null, audioChunks = [];
-let isSaving = false, lastRenderHash = '';
+let isSyncing = false, isSaving = false, lastRenderHash = '';
 
 let cacheDB = {
   users: {
-    'Founder': { pass: 'admin123', nick: 'Основатель', tag: '@founder', av: '', b: '⚜️', role: 'founder', contacts: [], gems: 999999, inv: [], showcase: [] }
+    'Founder': { pass: 'admin123', nick: 'Основатель', tag: '@founder', b: '⚜️', role: 'founder', contacts: [], gems: 999999, inv: [], showcase: [] }
   },
   msgs: [
     { id: 1, c: 'general', s: 'Founder', t: 'Онлайн-чат запущен! Общайтесь с любых устройств 🚀', time: '12:00', type: 'txt' }
@@ -33,6 +33,7 @@ let cacheDB = {
 function fixArrays(d) {
   if (!d || !d.users) return cacheDB;
   Object.values(d.users).forEach(u => {
+    u.av = ''; // Очищаем старые тяжелые картинки
     if (!Array.isArray(u.contacts)) u.contacts = [];
     if (!Array.isArray(u.inv)) u.inv = [];
     if (!Array.isArray(u.showcase)) u.showcase = [];
@@ -44,35 +45,50 @@ function fixArrays(d) {
 
 const getDB = () => cacheDB;
 
-async function syncFromCloud() {
-  if (isSaving) return;
+async function fetchWithTimeout(url, options = {}, ms = 5000) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), ms);
   try {
-    const res = await fetch(BIN_URL + '?t=' + Date.now());
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    clearTimeout(id);
+    return res;
+  } catch (e) {
+    clearTimeout(id);
+    throw e;
+  }
+}
+
+async function syncFromCloud() {
+  if (isSaving || isSyncing) return;
+  isSyncing = true;
+  try {
+    const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 5000);
     if (!res.ok) return;
     const data = await res.json();
     if (data && data.users) {
       cacheDB = fixArrays(data);
       if (me) render();
     }
-  } catch (e) {
-    console.error('Ошибка загрузки:', e);
+  } catch (e) {} finally {
+    isSyncing = false;
   }
 }
 
 async function saveDB(dbOrMutator) {
+  while (isSaving) {
+    await new Promise(r => setTimeout(r, 150));
+  }
   isSaving = true;
   try {
-    // 1. Сначала берем самые свежие данные с сервера, чтобы не стереть чужие сообщения
     let fresh = cacheDB;
     try {
-      const res = await fetch(BIN_URL + '?t=' + Date.now());
+      const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 5000);
       if (res.ok) {
         const data = await res.json();
         if (data && data.users) fresh = fixArrays(data);
       }
     } catch (e) {}
 
-    // 2. Применяем изменения
     if (typeof dbOrMutator === 'function') {
       dbOrMutator(fresh);
       cacheDB = fixArrays(fresh);
@@ -80,19 +96,18 @@ async function saveDB(dbOrMutator) {
       cacheDB = fixArrays(dbOrMutator);
     }
 
-    if (me) render(true);
-
-    // 3. Отправляем в облако
-    const postRes = await fetch(BIN_URL, {
+    const postRes = await fetchWithTimeout(BIN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(cacheDB)
-    });
+    }, 6000);
+
     if (!postRes.ok) {
-      alert('Ошибка сервера базы данных (код ' + postRes.status + '). Возможно, файл слишком большой.');
+      alert('Ошибка сервера базы данных: ' + postRes.status);
     }
+    if (me) render(true);
   } catch (e) {
-    console.error('Ошибка сохранения:', e);
+    alert('Слабый интернет. Попробуйте еще раз.');
   } finally {
     isSaving = false;
   }
@@ -117,10 +132,10 @@ function genTag(db) {
   return tag;
 }
 
+// Аватарка теперь всегда легкая — первая буква ника без фото
 function renderAvatar(uKey, uObj, size = 42) {
   const cls = 'av ' + (isF(uKey) ? 'gold' : '');
   const style = 'width:' + size + 'px;height:' + size + 'px;font-size:' + Math.floor(size * 0.4) + 'px';
-  if (uObj?.av) return '<div class="' + cls + '" style="' + style + '"><img src="' + uObj.av + '"></div>';
   const letter = (uObj?.nick || uKey || '?').charAt(0).toUpperCase();
   return '<div class="' + cls + '" style="' + style + '">' + letter + '</div>';
 }
@@ -137,21 +152,33 @@ async function submitAuth() {
   const login = document.getElementById('l-in').value.trim();
   const pass = document.getElementById('p-in').value.trim();
   const err = document.getElementById('err');
+  const btn = document.getElementById('a-btn');
   if (!login || !pass) return err.innerText = 'Заполни логин и пароль!';
 
+  btn.disabled = true;
   err.innerText = 'Подключение...';
-  await syncFromCloud();
-  err.innerText = '';
-  const db = getDB();
+  try {
+    const res = await fetchWithTimeout(BIN_URL + '?t=' + Date.now(), {}, 5000);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.users) cacheDB = fixArrays(data);
+    }
+  } catch (e) {} finally {
+    btn.disabled = false;
+  }
 
+  const db = getDB();
   if (authMode === 'reg') {
     if (db.users[login]) return err.innerText = 'Этот логин уже занят!';
+    err.innerText = 'Создание аккаунта...';
     await saveDB(d => {
-      d.users[login] = { pass, nick: login, tag: genTag(d), av: '', b: '', role: 'user', contacts: [], gems: 100, inv: [], showcase: [] };
+      d.users[login] = { pass, nick: login, tag: genTag(d), b: '', role: 'user', contacts: [], gems: 100, inv: [], showcase: [] };
     });
+    err.innerText = '';
     enter(login);
   } else {
     if (!db.users[login] || db.users[login].pass !== pass) return err.innerText = 'Неверный логин или пароль!';
+    err.innerText = '';
     enter(login);
   }
 }
@@ -174,7 +201,6 @@ function ensureContact(db, target) {
   if (db.users[target] && !db.users[target].contacts.includes(me)) db.users[target].contacts.push(me);
 }
 
-// ИСПРАВЛЕНО: добавлена недостающая функция открытия чата из поиска
 function startChat(u) {
   if (!u || u === me) return;
   const searchInp = document.getElementById('search-in');
@@ -197,33 +223,8 @@ function sendMsg() {
 }
 
 function sendImg(input) {
-  const file = input.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      const max = 350;
-      let w = img.width, h = img.height;
-      if (w > max || h > max) {
-        if (w > h) { h = Math.round(h * max / w); w = max; }
-        else { w = Math.round(w * max / h); h = max; }
-      }
-      canvas.width = w; canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
-      const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-      const targetChat = chat;
-      input.value = '';
-      saveDB(db => {
-        ensureContact(db, targetChat);
-        db.msgs.push({ id: Date.now(), c: cKey(targetChat), s: me, img: dataUrl, time: now, type: 'img' });
-      });
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
+  alert('Отправка фото отключена для быстрой работы чата!');
+  if (input) input.value = '';
 }
 
 async function toggleVoice() {

@@ -218,6 +218,7 @@ async function submitAuth() {
 function enter(login) {
   me = login;
   lastRenderHash = '';
+  document.body.classList.remove('mob-chat');
   document.getElementById('auth').style.display = 'none';
   document.getElementById('f-btn').style.display = isF(me) ? 'block' : 'none';
   document.getElementById('l-in').value = '';
@@ -225,7 +226,22 @@ function enter(login) {
   render(true);
 }
 
-function logout() { me = ''; chat = 'general'; document.getElementById('auth').style.display = 'flex'; }
+function logout() {
+  me = '';
+  chat = 'general';
+  document.body.classList.remove('mob-chat');
+  document.getElementById('auth').style.display = 'flex';
+}
+
+function openChat(target) {
+  chat = target;
+  document.body.classList.add('mob-chat');
+  render(true);
+}
+
+function closeMobileChat() {
+  document.body.classList.remove('mob-chat');
+}
 
 function ensureContact(db, target) {
   if (target === 'general' || !db.users[me]) return;
@@ -237,9 +253,8 @@ function startChat(u) {
   if (!u || u === me) return;
   const searchInp = document.getElementById('search-in');
   if (searchInp) searchInp.value = '';
-  chat = u;
   saveDB(db => ensureContact(db, u));
-  render(true);
+  openChat(u);
 }
 
 function onType() {
@@ -269,11 +284,6 @@ function sendMsg() {
   });
 }
 
-function sendImg(input) {
-  alert('Отправка фото отключена для быстрой работы чата!');
-  if (input) input.value = '';
-}
-
 async function toggleVoice() {
   const btn = document.getElementById('mic-btn');
   if (mediaRec && mediaRec.state === 'recording') {
@@ -292,12 +302,12 @@ async function toggleVoice() {
         const targetChat = chat;
         saveDB(db => {
           ensureContact(db, targetChat);
-          db.msgs.push({ id: Date.now(), c: cKey(targetChat), s: me, audio: reader.result, time: now, type: 'voice' });
-        });
-      };
-      reader.readAsDataURL(blob);
-      stream.getTracks().forEach(tr => tr.stop());
-    };
+db.msgs.push({ id: Date.now(), c: cKey(targetChat), s: me, audio: reader.result, time: now, type: 'voice' });
+});
+};
+reader.readAsDataURL(blob);
+stream.getTracks().forEach(tr => tr.stop());
+};
 mediaRec.start();
 btn.classList.add('rec-act');
 setTimeout(() => {
@@ -341,8 +351,7 @@ saveDB(db => {
 const sender = db.users[me];
 const receiver = db.users[targetChat];
 if (!sender || !receiver || !sender.inv[idx]) return;
-const spliced = sender.inv.splice(idx, 1);
-const item = spliced.at(0);
+const item = sender.inv.splice(idx, 1).at(0);
 if (!item) return;
 if (sender.showcase) sender.showcase = sender.showcase.filter(x => x.uid !== item.uid);
 item.from = sender.nick;

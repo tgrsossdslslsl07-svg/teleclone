@@ -10,14 +10,6 @@ const sbHeaders = {
   'Prefer': 'return=minimal'
 };
 
-const sbHeaders = {
-  'apikey': SUPABASE_KEY,
-  'Authorization': 'Bearer ' + SUPABASE_KEY,
-  'Content-Type': 'application/json',
-  'Prefer': 'return=minimal'
-};
-
-
 let isMobileDevice = false;
 function detectDevice() {
   const uaMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
@@ -69,7 +61,7 @@ const GIFTS = [
 let me = '', chat = 'general', authMode = 'in';
 let mediaRec = null, audioChunks = new Array();
 let isSyncing = false, isSaving = false, lastRenderHash = '';
-let pendingMutators = new Array(), saveTimer = null, lastTypeSent = 0, saveRetries = 0;
+let pendingMutators = new Array(), saveTimer = null, lastTypeSent = 0;
 
 let cacheDB = {
   users: {
@@ -92,7 +84,16 @@ function fixArrays(d) {
     if (!Array.isArray(u.showcase)) u.showcase = new Array();
   });
   if (!Array.isArray(d.msgs)) d.msgs = new Array();
-  let cleaned = d.msgs.filter(m => m.type !== 'img').slice(-500);
+
+  const seen = new Set();
+  let cleaned = new Array();
+  for (const m of d.msgs) {
+    if (m.type === 'img' || seen.has(m.id)) continue;
+    seen.add(m.id);
+    cleaned.push(m);
+  }
+  cleaned = cleaned.slice(-500);
+
   let voiceCount = 0;
   for (let i = cleaned.length - 1; i >= 0; i--) {
     if (cleaned.at(i).type === 'voice') {
@@ -153,39 +154,35 @@ async function flushSaveQueue() {
   const batch = pendingMutators.splice(0, pendingMutators.length);
 
   try {
-    let fresh = cacheDB;
+    let fresh = null;
     try {
-      const cloud = await fetchCloudData();
-      if (cloud) fresh = fixArrays(cloud);
+      fresh = await fetchCloudData();
     } catch (e) {}
 
-    batch.forEach(fn => {
-      if (typeof fn === 'function') fn(fresh);
-      else fresh = fn;
-    });
-    cacheDB = fixArrays(fresh);
+    if (fresh) {
+      batch.forEach(fn => {
+        if (typeof fn === 'function') fn(fresh);
+        else fresh = fn;
+      });
+      cacheDB = fixArrays(fresh);
+    }
 
-      const postRes = await fetchWithTimeout(SUPABASE_URL + '/rest/v1/app_state?on_conflict=id', {
+    const postRes = await fetchWithTimeout(SUPABASE_URL + '/rest/v1/app_state?on_conflict=id', {
       method: 'POST',
       headers: { ...sbHeaders, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify({ id: 1, data: cacheDB })
     }, 8000);
 
-    if (!postRes.ok) throw new Error('HTTP ' + postRes.status);
-    saveRetries = 0;
+    if (!postRes.ok) {
+      alert('Ошибка сохранения Supabase (' + postRes.status + ')');
+    }
     if (me) render(true);
   } catch (e) {
-    saveRetries++;
-    if (saveRetries <= 3) {
-      pendingMutators.unshift(...batch);
-      setTimeout(flushSaveQueue, 2000);
-    } else {
-      saveRetries = 0;
-    }
+    console.error('Save error:', e);
   } finally {
     isSaving = false;
     if (pendingMutators.length > 0 && !saveTimer) {
-      saveTimer = setTimeout(() => { saveTimer = null; flushSaveQueue(); }, 1000);
+      saveTimer = setTimeout(() => { saveTimer = null; flushSaveQueue(); }, 800);
     }
   }
 }
@@ -211,7 +208,7 @@ function saveDB(dbOrMutator, immediate = false) {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     flushSaveQueue();
-  }, 800);
+  }, 600);
 
   return Promise.resolve();
 }
@@ -220,7 +217,7 @@ setInterval(syncFromCloud, 2000);
 
 const isF = u => getDB().users[u]?.role === 'founder';
 const isGrp = c => c && c.startsWith('grp_');
-const cKey = t => (t === 'general' || isGrp(t)) ? t : [me, t].sort().join('__');
+const cKey = t => (t === 'general' || isGrp(t)) ? t : new Array(me, t).sort().join('__');
 
 function showModal(html) {
   document.getElementById('m-content').innerHTML = html;
@@ -258,13 +255,11 @@ async function submitAuth() {
   if (!login || !pass) return err.innerText = 'Заполни логин и пароль!';
 
   btn.disabled = true;
-  err.innerText = 'Подключение к Supabase...';
+  err.innerText = 'Подключение к базе...';
   try {
     const data = await fetchCloudData();
     if (data) {
       cacheDB = fixArrays(data);
-    } else {
-      await saveDB(cacheDB, true);
     }
   } catch (e) {} finally {
     btn.disabled = false;

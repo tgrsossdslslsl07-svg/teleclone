@@ -233,12 +233,14 @@ async function syncFromCloud() {
     const data = await fetchCloudData();
     if (data) {
       cacheDB = fixArrays(data);
+      checkNotifications(cacheDB);
       render();
     }
   } catch (e) {} finally {
     isSyncing = false;
   }
 }
+
 async function flushSaveQueue() {
   if (isSaving || pendingMutators.length === 0) return;
   isSaving = true;
@@ -375,6 +377,8 @@ async function submitAuth() {
 function enter(login) {
   me = login;
   lastRenderHash = '';
+  knownMsgIds.clear();
+  isFirstSync = true;
   detectDevice();
   document.body.classList.remove('mob-chat');
   document.getElementById('auth').style.display = 'none';

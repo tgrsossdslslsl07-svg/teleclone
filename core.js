@@ -607,47 +607,50 @@ async function toggleVoice() {
   } catch (err) { alert('Нет доступа к микрофону!'); }
 }
 
+function getGiftLeft(gift, db = getDB()) {
+  if (!gift.max) return null;
+  const sold = db.minted?.[gift.id] || 0;
+  return Math.max(0, gift.max - sold);
+}
+
+function resetGiftLimits() {
+  if (!isF(me)) return;
+  if (!confirm('Сбросить счетчик купленных лимитированных подарков?')) return;
+  saveDB(db => {
+    db.minted = {};
+  }).then(() => alert('Все лимиты подарков восстановлены!'));
+}
+
 function buyAndSendGift(giftId) {
   const gift = GIFTS.find(g => g.id === giftId);
-if (!gift) return;
-const senderLocal = getDB().users[me];
-if (!senderLocal || senderLocal.gems < gift.p) {
-return alert('Нужно ' + gift.p + ' 💎');
-}
-const targetChat = chat;
-closeMod();
-saveDB(db => {
-const sender = db.users[me];
-if (!sender || sender.gems < gift.p) return;
-sender.gems -= gift.p;
-ensureContact(db, targetChat);
-const rCode = gift.r || 'common';
-const newGift = { uid: Date.now() + Math.random(), e: gift.e, t: gift.t, r: rCode, from: sender.nick };
-if (targetChat !== 'general' && !isGrp(targetChat) && db.users[targetChat]) db.users[targetChat].inv.push(newGift);
-else { newGift.from = 'Магазин'; sender.inv.push(newGift); }
-const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: gift.e, t: gift.t, r: rCode, time: now, type: 'gift' });
-});
-}
-function sendGiftFromInv(idx, targetUser = null) {
-const targetChat = targetUser || chat;
-if (!targetChat || targetChat === 'general' || isGrp(targetChat)) {
-return alert('Зайди в личный чат с другом, чтобы подарить подарок из инвентаря!');
-}
-const myInv = getDB().users[me]?.inv || new Array();
-if (!myInv.at(idx)) return;
-closeMod();
-saveDB(db => {
-const sender = db.users[me];
-const receiver = db.users[targetChat];
-if (!sender || !receiver || !sender.inv.at(idx)) return;
-const item = sender.inv.splice(idx, 1).at(0);
-if (!item) return;
-if (sender.showcase) sender.showcase = sender.showcase.filter(x => x.uid !== item.uid);
-item.from = sender.nick;
-receiver.inv.push(item);
-ensureContact(db, targetChat);
-const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: item.e, t: item.t, r: item.r || 'common', time: now, type: 'gift' });
-});
+  if (!gift) return;
+  const dbLocal = getDB();
+  const senderLocal = dbLocal.users[me];
+  if (!senderLocal || senderLocal.gems < gift.p) {
+    return alert('Нужно ' + gift.p + ' 💎');
+  }
+  if (gift.max && getGiftLeft(gift, dbLocal) <= 0) {
+    return alert('Этот эксклюзивный подарок полностью раскуплен (' + gift.max + '/' + gift.max + ')!');
+  }
+
+  const targetChat = chat;
+  closeMod();
+  saveDB(db => {
+    const sender = db.users[me];
+    if (!sender || sender.gems < gift.p) return;
+    if (gift.max) {
+      if (!db.minted) db.minted = {};
+      if ((db.minted[gift.id] || 0) >= gift.max) return;
+      db.minted[gift.id] = (db.minted[gift.id] || 0) + 1;
+    }
+
+    sender.gems -= gift.p;
+    ensureContact(db, targetChat);
+    const rCode = gift.r || 'common';
+    const newGift = { uid: Date.now() + Math.random(), gid: gift.id, e: gift.e, t: gift.t, r: rCode, from: sender.nick };
+    if (targetChat !== 'general' && !isGrp(targetChat) && db.users[targetChat]) db.users[targetChat].inv.push(newGift);
+    else { newGift.from = 'Магазин'; sender.inv.push(newGift); }
+    const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+    db.msgs.push({ id: Date.now() + Math.random(), c: cKey(targetChat), s: me, e: gift.e, t: gift.t, r: rCode, time: now, type: 'gift' });
+  });
 }

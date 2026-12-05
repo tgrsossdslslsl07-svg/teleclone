@@ -282,32 +282,26 @@ function openGifts(tab = 'shop') {
   if (tab === 'inv' && canInv) {
     const inv = db.users[me].inv;
     body = inv.length
-      ? el('div', 'g-grid', inv.map((item, idx) => '<div class="g-opt" onclick="sendGiftFromInv(' + idx + ')">' + rarBadge(item.r) + el('div', '', item.e) + el('b', '', item.t) + el('div', 'price-tag', 'Подарить 🎁') + '</div>').join(''))
+      ? el('div', 'g-grid', inv.map((item, idx) => {
+          const rCls = (RARITY[item.r]?.cls || '');
+          return '<div class="g-opt ' + rCls + '" onclick="sendGiftFromInv(' + idx + ')">' + rarBadge(item.r) + el('div', '', item.e) + el('b', '', item.t) + el('div', 'price-tag', 'Подарить 🎁') + '</div>';
+        }).join(''))
       : el('div', '', 'В инвентаре пусто');
   } else {
-    const grid = GIFTS.map(g => '<div class="g-opt" onclick="buyAndSendGift(\'' + g.id + '\')">' + rarBadge(g.r) + el('div', '', g.e) + el('div', '', g.t) + el('div', 'price-tag', g.p + ' 💎') + '</div>').join('');
+    const grid = GIFTS.map(g => {
+      const rCls = (RARITY[g.r]?.cls || '');
+      const left = getGiftLeft(g, db);
+      const soldOut = g.max && left <= 0;
+      const limHtml = g.max ? '<div class="limit-tag">' + (soldOut ? '❌ Распродано' : 'Осталось: ' + left + '/' + g.max) + '</div>' : '';
+      const clickAttr = soldOut ? ' style="opacity:0.5;cursor:not-allowed"' : ' onclick="buyAndSendGift(\'' + g.id + '\')"';
+      return '<div class="g-opt ' + rCls + '"' + clickAttr + '>' + rarBadge(g.r) + el('div', '', g.e) + el('div', '', g.t) + limHtml + el('div', 'price-tag', g.p + ' 💎') + '</div>';
+    }).join('');
     body = el('div', 'g-grid', grid);
   }
 
   showModal(el('div', 'm-top', el('b', '', 'Подарки 🎁 (' + db.users[me].gems + ' 💎)') + '<button class="ico" onclick="closeMod()">✕</button>') + tabs + body);
 }
 
-function setB(u, b) { if (isF(me)) saveDB(db => { db.users[u].b = b; }).then(() => openAdmin()); }
-function addGems(u, a) { if (isF(me)) saveDB(db => { db.users[u].gems += a; }).then(() => openAdmin()); }
-function delU(u) { if (isF(me) && u !== me) saveDB(db => { delete db.users[u]; if (chat === u) chat = 'general'; }).then(() => openAdmin()); }
-function clearMsgs() { if (isF(me)) saveDB(db => { db.msgs = new Array(); }).then(() => closeMod()); }
-
-function grantGift(u) {
-  if (!isF(me)) return;
-  const gift = GIFTS.find(g => g.id === document.getElementById('adm-g-' + u).value);
-  saveDB(db => {
-    db.users[u].inv.push({ uid: Date.now() + Math.random(), e: gift.e, t: gift.t, r: gift.r || 'common', from: 'Основатель ⚜️' });
-    if (u !== me) {
-      const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
-      db.msgs.push({ id: Date.now(), c: cKey(u), s: me, e: gift.e, t: gift.t, r: gift.r || 'common', time: now, type: 'gift' });
-    }
-  }).then(() => alert('Выдано: ' + gift.t));
-}
 
 function openAdmin() {
   if (!isF(me)) return;

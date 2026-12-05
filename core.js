@@ -134,6 +134,97 @@ async function fetchCloudData() {
   const row = Array.isArray(rows) ? rows.at(0) : null;
   return (row && row.data && row.data.users) ? row.data : null;
 }
+let knownMsgIds = new Set(), isFirstSync = true;
+
+function playPing() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.18);
+  } catch (e) {}
+}
+
+function showToast(targetId, avHtml, title, text) {
+  const box = document.getElementById('toast-box');
+  if (!box) return;
+  const div = document.createElement('div');
+  div.className = 'toast';
+  div.innerHTML = avHtml + '<div class="toast-body"><div class="toast-title">' + title + '</div><div class="toast-text">' + text + '</div></div>';
+  div.onclick = () => {
+    div.remove();
+    closeMod();
+    openChat(targetId);
+  };
+  box.appendChild(div);
+  playPing();
+  setTimeout(() => { if (div.parentNode) div.remove(); }, 4500);
+}
+
+function checkNotifications(data) {
+  const msgs = data.msgs || [];
+  if (isFirstSync) {
+    msgs.forEach(m => knownMsgIds.add(m.id));
+    isFirstSync = false;
+    return;
+  }
+
+  const myObj = data.users?.[me];
+  if (!myObj) return;
+  const mutedList = Array.isArray(myObj.muted) ? myObj.muted : [];
+  const globalOff = !!myObj.muteAll;
+  const modalOpen = document.getElementById('modal')?.style.display === 'flex';
+
+  msgs.forEach(m => {
+    if (knownMsgIds.has(m.id)) return;
+    knownMsgIds.add(m.id);
+    if (m.s === me || globalOff) return;
+
+    let targetChat = null;
+    if (m.c === 'general') targetChat = 'general';
+    else if (isGrp(m.c) && data.groups?.[m.c]?.members?.includes(me)) targetChat = m.c;
+    else if (m.c && m.c.includes('__')) {
+      const parts = m.c.split('__');
+      if (parts.includes(me)) targetChat = parts.find(p => p !== me);
+    }
+
+    if (!targetChat || mutedList.includes(targetChat)) return;
+    if (chat === targetChat && !modalOpen) return;
+
+    const senderObj = data.users?.[m.s];
+    const sName = senderObj?.nick || m.s;
+    const title = isGrp(targetChat) ? (data.groups[targetChat]?.name + ' · ' + sName) : (targetChat === 'general' ? 'Общий чат · ' + sName : sName);
+    const preview = m.type === 'gift' ? ('🎁 Подарок: ' + m.t) : (m.type === 'voice' ? '🎤 Голосовое сообщение' : m.t);
+    const avHtml = isGrp(targetChat) ? '<div class="av grp" style="width:36px;height:36px">👥</div>' : renderAvatar(m.s, senderObj, 36);
+
+    showToast(targetChat, avHtml, title, preview);
+  });
+}
+
+function toggleMuteAll() {
+  saveDB(db => {
+    const u = db.users[me];
+    u.muteAll = !u.muteAll;
+  }).then(() => openProfile());
+}
+
+function toggleMuteChat(targetId) {
+  saveDB(db => {
+    const u = db.users[me];
+    if (!Array.isArray(u.muted)) u.muted = [];
+    const idx = u.muted.indexOf(targetId);
+    if (idx !== -1) u.muted.splice(idx, 1);
+    else u.muted.push(targetId);
+  }).then(() => openUserProfile());
+}
 
 async function syncFromCloud() {
   if (isSaving || isSyncing || pendingMutators.length > 0 || !me) return;

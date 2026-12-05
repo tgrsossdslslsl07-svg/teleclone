@@ -268,16 +268,21 @@ async function flushSaveQueue() {
       cacheDB = fixArrays(fresh);
     }
 
-    await fetchWithTimeout(SUPABASE_URL + '/rest/v1/app_state?on_conflict=id', {
+    const res = await fetchWithTimeout(SUPABASE_URL + '/rest/v1/app_state?on_conflict=id', {
       method: 'POST',
       headers: { ...sbHeaders, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify({ id: 1, data: cacheDB })
     }, 8000);
+
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     if (me) render(true);
-  } catch (e) {} finally {
+  } catch (e) {
+    pendingMutators.unshift(...batch);
+    setTimeout(flushSaveQueue, 1500);
+  } finally {
     isSaving = false;
     if (pendingMutators.length > 0 && !saveTimer) {
-      saveTimer = setTimeout(() => { saveTimer = null; flushSaveQueue(); }, 800);
+      saveTimer = setTimeout(() => { saveTimer = null; flushSaveQueue(); }, 700);
     }
   }
 }

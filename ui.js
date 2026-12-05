@@ -18,6 +18,23 @@ function openProfile() {
     '<input type="text" id="prof-nick" value="' + u.nick + '" maxlength="20">' +
     '<button class="btn" onclick="saveProfile()">Сохранить ник</button>'
   );
+  function openProfile() {
+  const u = getDB().users[me];
+  const sc = (u.showcase || []).map(x => el('span', '', x.e)).join(' ');
+  const scHtml = sc ? el('div', '', 'Витрина подарков: ' + sc) : '';
+  const muteBtn = '<button class="btn" style="background:' + (u.muteAll ? '#922b21' : '#27ae60') + ';margin:10px 0" onclick="toggleMuteAll()">' + (u.muteAll ? '🔕 Все уведомления: ВЫКЛ' : '🔔 Все уведомления: ВКЛ') + '</button>';
+
+  showModal(
+    el('div', 'm-top', el('b', '', 'Настройки профиля ⚙️') + '<button class="ico" onclick="closeMod()">✕</button>') +
+    el('div', '', 'Юзернейм: ' + u.tag + ' | Баланс: ' + u.gems + ' 💎') +
+    scHtml +
+    muteBtn +
+    el('label', '', 'Отображаемый ник:') +
+    '<input type="text" id="prof-nick" value="' + u.nick + '" maxlength="20">' +
+    '<button class="btn" onclick="saveProfile()">Сохранить ник</button>'
+  );
+}
+
 }
 
 function openCreateGroup() {
@@ -41,6 +58,8 @@ function openCreateGroup() {
 function openUserProfile() {
   if (chat === 'general') return;
   const db = getDB();
+  const isMuted = Array.isArray(db.users[me]?.muted) && db.users[me].muted.includes(chat);
+  const muteChatBtn = '<button class="btn" style="background:' + (isMuted ? '#27ae60' : '#34495e') + ';margin:8px 0" onclick="toggleMuteChat(\'' + chat + '\')">' + (isMuted ? '🔔 Включить уведомления' : '🔕 Выключить уведомления') + '</button>';
 
   if (isGrp(chat)) {
     const g = db.groups?.[chat];
@@ -78,12 +97,13 @@ function openUserProfile() {
     }
 
     const bottomBtn = amOwner
-      ? '<button class="btn" style="background:#922b21;margin-top:14px" onclick="deleteGroup(\'' + g.id + '\')">🗑️ Удалить группу</button>'
-      : '<button class="btn" style="background:#922b21;margin-top:14px" onclick="leaveGroup(\'' + g.id + '\')">🚪 Выйти из группы</button>';
+      ? '<button class="btn" style="background:#922b21;margin-top:10px" onclick="deleteGroup(\'' + g.id + '\')">🗑️ Удалить группу</button>'
+      : '<button class="btn" style="background:#922b21;margin-top:10px" onclick="leaveGroup(\'' + g.id + '\')">🚪 Выйти из группы</button>';
 
     showModal(
       el('div', 'm-top', el('b', '', '👥 ' + g.name) + '<button class="ico" onclick="closeMod()">✕</button>') +
       el('div', '', 'Участников: ' + (g.members || []).length) +
+      muteChatBtn +
       '<div style="margin-top:10px">' + memHtml + '</div>' +
       addHtml +
       bottomBtn
@@ -98,12 +118,13 @@ function openUserProfile() {
     ? sc.map(x => el('div', 'g-opt', rarBadge(x.r) + el('div', '', x.e) + el('b', '', x.t))).join('')
     : el('div', '', 'Подарки не закреплены');
 
-  const giftBtn = '<button class="btn" style="margin:10px 0" onclick="openGifts(\'inv\')">🎁 Подарить из инвентаря</button>';
+  const giftBtn = '<button class="btn" style="margin:10px 0 4px" onclick="openGifts(\'inv\')">🎁 Подарить из инвентаря</button>';
 
   showModal(
     el('div', 'm-top', el('b', '', 'Профиль') + '<button class="ico" onclick="closeMod()">✕</button>') +
     el('div', '', renderAvatar(chat, u, 68) + el('b', '', u.nick + ' ' + (u.b || '')) + el('div', '', u.tag)) +
     giftBtn +
+    muteChatBtn +
     el('div', '', '🎁 Витрина подарков:') +
     el('div', 'g-grid', scHtml)
   );
@@ -302,18 +323,22 @@ function render(force = false) {
     } else {
       cList.innerHTML = el('div', '', 'Никого не найдено');
     }
-  } else {
-    makeItem(el('div', 'av', '🌍'), 'Общий чат', 'Открытый канал', chat === 'general', () => openChat('general'));
+   } else {
+    const muted = Array.isArray(myObj.muted) ? myObj.muted : [];
+    const mMark = id => (myObj.muteAll || muted.includes(id)) ? ' 🔕' : '';
+
+    makeItem(el('div', 'av', '🌍'), 'Общий чат' + mMark('general'), 'Открытый канал', chat === 'general', () => openChat('general'));
     myGroups.forEach(g => {
-      makeItem(el('div', 'av grp', '👥'), g.name, 'Группа · ' + g.members.length + ' уч.', chat === g.id, () => openChat(g.id));
+      makeItem(el('div', 'av grp', '👥'), g.name + mMark(g.id), 'Группа · ' + g.members.length + ' уч.', chat === g.id, () => openChat(g.id));
     });
     (myObj.contacts || []).forEach(u => {
       const uo = db.users[u];
       if (uo) {
-        makeItem(renderAvatar(u, uo), uo.nick + ' ' + (uo.b || ''), uo.tag, chat === u, () => openChat(u));
+        makeItem(renderAvatar(u, uo), uo.nick + ' ' + (uo.b || '') + mMark(u), uo.tag, chat === u, () => openChat(u));
       }
     });
   }
+
 
   const hAv = document.getElementById('h-av'), hBar = document.getElementById('c-head-bar'), hSub = document.getElementById('h-sub');
   if (chat === 'general') {

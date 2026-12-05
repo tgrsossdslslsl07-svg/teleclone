@@ -68,26 +68,40 @@
   .b-btns button { background: #202b36; border: 1px solid #2b3a4a; color: #fff; padding: 4px 7px; border-radius: 6px; cursor: pointer; margin: 4px 2px 0 0; }
   .b-btns button.sel { background: var(--acc); border-color: #fff; }
   .sm-btn { background: var(--acc); color: #fff; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
-  body.is-mobile .side { width: 100%; border-right: none; }
-  body.is-mobile .chat { display: none; width: 100%; }
-  body.is-mobile.mob-chat .side { display: none; }
-  body.is-mobile.mob-chat .chat { display: flex; }
-  body.is-mobile .back-btn { display: inline-block; }
-  @keyframes pop { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
-    #toast-box { position: fixed; top: 14px; right: 14px; z-index: 999; display: flex; flex-direction: column; gap: 8px; max-width: 340px; width: calc(100% - 28px); pointer-events: none; }
+  .tg-prof { background: #14191f; border-radius: 16px; overflow: hidden; margin: -18px; }
+  .tg-p-top { background: linear-gradient(180deg, #1f2933 0%, #14191f 100%); padding: 14px 16px 18px; text-align: center; position: relative; }
+  .tg-p-back { position: absolute; left: 12px; top: 12px; background: none; border: none; color: #70b5f9; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+  .tg-p-name { font-size: 20px; font-weight: 700; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .tg-p-sub { font-size: 13px; color: var(--mut); margin-top: 3px; }
+  .tg-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 14px 14px; }
+  .tg-act-btn { background: #202832; border: none; border-radius: 12px; padding: 10px 4px; color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; transition: 0.15s; }
+  .tg-act-btn:hover { background: #2a3542; }
+  .tg-act-ico { font-size: 18px; }
+  .tg-card { background: #1c232b; margin: 0 14px 14px; border-radius: 14px; overflow: hidden; }
+  .tg-row { padding: 11px 14px; border-bottom: 1px solid #262f3a; text-align: left; }
+  .tg-row:last-child { border-bottom: none; }
+  .tg-lbl { font-size: 12px; color: var(--mut); margin-bottom: 3px; }
+  .tg-val { font-size: 14px; color: #fff; word-break: break-word; }
+  .tg-danger { color: #ff5e57; font-weight: 600; cursor: pointer; }
+  #toast-box { position: fixed; top: 14px; right: 14px; z-index: 999; display: flex; flex-direction: column; gap: 8px; max-width: 340px; width: calc(100% - 28px); pointer-events: none; }
   .toast { pointer-events: auto; background: #1e2c3a; border: 1px solid #5288c166; border-left: 4px solid var(--acc); border-radius: 12px; padding: 11px 14px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px #000a; cursor: pointer; animation: slideIn 0.25s ease-out; transition: 0.2s; }
   .toast:hover { background: #253647; transform: translateY(-2px); }
   .toast-body { flex: 1; min-width: 0; }
   .toast-title { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .toast-text { font-size: 13px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  body.is-mobile .side { width: 100%; border-right: none; }
+  body.is-mobile .chat { display: none; width: 100%; }
+  body.is-mobile.mob-chat .side { display: none; }
+  body.is-mobile.mob-chat .chat { display: flex; }
+  body.is-mobile .back-btn { display: inline-block; }
   @keyframes slideIn { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
-</style>
-
+  @keyframes pop { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
 </style>
 </head>
 <body>
+
 <div id="auth">
   <div class="box">
     <h2>TeleClone 🚀</h2>
@@ -102,6 +116,7 @@
     <button class="btn" id="a-btn" onclick="submitAuth()">Войти</button>
   </div>
 </div>
+
 <div class="side">
   <div class="s-head">
     <div id="me" style="display:flex;align-items:center;gap:8px;overflow:hidden;cursor:pointer" onclick="openProfile()"></div>
@@ -120,6 +135,7 @@
   </div>
   <div class="c-list" id="c-list"></div>
 </div>
+
 <div class="chat">
   <div class="c-head">
     <button class="back-btn" onclick="closeMobileChat()">←</button>
@@ -141,8 +157,9 @@
 </div>
 
 <div class="modal" id="modal"><div class="m-box" id="m-content"></div></div>
+<div id="toast-box"></div>
 
-<script src="core.js?v=35"></script>
-<script src="ui.js?v=35"></script>
+<script src="core.js?v=40"></script>
+<script src="ui.js?v=40"></script>
 </body>
 </html>

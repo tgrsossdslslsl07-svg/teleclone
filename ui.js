@@ -342,58 +342,68 @@ function render(force = false) {
 
     makeItem(el('div', 'av', '🌍'), 'Общий чат' + mMark('general'), 'Открытый канал', chat === 'general', () => openChat('general'));
     myGroups.forEach(g => {
-makeItem(el('div', 'av grp', '👥'), g.name + mMark(g.id), 'Группа · ' + g.members.length + ' уч.', chat === g.id, () => openChat(g.id));
-});
-(myObj.contacts || new Array()).forEach(u => {
-const uo = db.users[u];
-if (uo) {
-makeItem(renderAvatar(u, uo), uo.nick + ' ' + (uo.b || '') + mMark(u), uo.tag, chat === u, () => openChat(u));
-}
-});
-}
-const hAv = document.getElementById('h-av'), hBar = document.getElementById('c-head-bar'), hSub = document.getElementById('h-sub');
-if (chat === 'general') {
-hBar.style.cursor = 'default';
-hAv.outerHTML = '🌍';
-document.getElementById('h-name').innerText = 'Общий чат';
-hSub.style.color = 'var(--mut)';
-hSub.innerText = 'все пользователи';
-} else if (isGrp(chat)) {
-const g = db.groups?.[chat];
-hBar.style.cursor = 'pointer';
-hAv.outerHTML = '👥';
-document.getElementById('h-name').innerText = g?.name || 'Группа';
-hSub.style.color = 'var(--mut)';
-hSub.innerText = (g?.members?.length || 1) + ' участников (управление)';
-} else {
-const co = db.users[chat];
-hBar.style.cursor = 'pointer';
-hAv.outerHTML = renderAvatar(chat, co, 42).replace('<div ', '<div id="h-av" ');
-document.getElementById('h-name').innerHTML = (co?.nick || chat) + ' ' + (co?.b || '');
-if (isPeerTyping) {
-hSub.style.color = '#2ecc71';
-hSub.innerText = 'печатает...';
-} else {
-hSub.style.color = 'var(--mut)';
-hSub.innerText = (co?.tag || '') + ' (профиль)';
-}
-}
-const box = document.getElementById('msgs');
-box.innerHTML = currentMsgs.map(m => {
-const out = m.s === me, so = db.users[m.s], sName = so?.nick || m.s, sb = so?.b || '';
-const snd = !out ? el('div', 'm-snd', sName + ' ' + sb) : '';
-const cls = 'msg ' + (out ? 'out' : 'in'), tm = el('div', 'm-time', m.time);
-if (m.type === 'gift') {
-const rInfo = RARITY[m.r] || RARITY.common;
-return el('div', cls, el('div', 'gift ' + rInfo.cls, snd + rarBadge(m.r) + el('div', 'g-ico', m.e) + el('b', '', m.t) + el('div', '', 'От: ' + sName) + tm));
-}
-if (m.type === 'voice') {
-const audTag = document.createElement('audio');
-audTag.setAttribute('controls', '');
-audTag.src = m.audio;
-return el('div', cls, snd + audTag.outerHTML + tm);
-}
-return el('div', cls, snd + el('div', '', m.t) + tm);
-}).join('');
-box.scrollTop = box.scrollHeight;
+      makeItem(el('div', 'av grp', '👥'), g.name + mMark(g.id), 'Группа · ' + g.members.length + ' уч.', chat === g.id, () => openChat(g.id));
+    });
+    (myObj.contacts || new Array()).forEach(u => {
+      const uo = db.users[u];
+      if (uo) {
+        makeItem(renderAvatar(u, uo), uo.nick + ' ' + (uo.b || '') + mMark(u), uo.tag, chat === u, () => openChat(u));
+      }
+    });
+  }
+
+  const hAv = document.getElementById('h-av'), hBar = document.getElementById('c-head-bar'), hSub = document.getElementById('h-sub');
+  if (hAv) {
+    if (chat === 'general') {
+      hBar.style.cursor = 'default';
+      hAv.className = 'av';
+      hAv.style.cssText = '';
+      hAv.innerText = '🌍';
+      document.getElementById('h-name').innerText = 'Общий чат';
+      hSub.style.color = 'var(--mut)';
+      hSub.innerText = 'все пользователи';
+    } else if (isGrp(chat)) {
+      const g = db.groups?.[chat];
+      hBar.style.cursor = 'pointer';
+      hAv.className = 'av grp';
+      hAv.style.cssText = '';
+      hAv.innerText = '👥';
+      document.getElementById('h-name').innerText = g?.name || 'Группа';
+      hSub.style.color = 'var(--mut)';
+      hSub.innerText = (g?.members?.length || 1) + ' участников (управление)';
+    } else {
+      const co = db.users[chat];
+      hBar.style.cursor = 'pointer';
+      hAv.className = 'av ' + (isF(chat) ? 'gold' : '');
+      hAv.style.cssText = 'width:42px;height:42px;font-size:16px';
+      hAv.innerText = (co?.nick || chat || '?').charAt(0).toUpperCase();
+      document.getElementById('h-name').innerHTML = (co?.nick || chat) + ' ' + (co?.b || '');
+      if (isPeerTyping) {
+        hSub.style.color = '#2ecc71';
+        hSub.innerText = 'печатает...';
+      } else {
+        hSub.style.color = 'var(--mut)';
+        hSub.innerText = (co?.tag || '') + ' (профиль)';
+      }
+    }
+  }
+
+  const box = document.getElementById('msgs');
+  box.innerHTML = currentMsgs.map(m => {
+    const out = m.s === me, so = db.users[m.s], sName = so?.nick || m.s, sb = so?.b || '';
+    const snd = !out ? el('div', 'm-snd', sName + ' ' + sb) : '';
+    const cls = 'msg ' + (out ? 'out' : 'in'), tm = el('div', 'm-time', m.time);
+    if (m.type === 'gift') {
+      const rInfo = RARITY[m.r] || RARITY.common;
+      return el('div', cls, el('div', 'gift ' + rInfo.cls, snd + rarBadge(m.r) + el('div', 'g-ico', m.e) + el('b', '', m.t) + el('div', '', 'От: ' + sName) + tm));
+    }
+    if (m.type === 'voice') {
+      const audTag = document.createElement('audio');
+      audTag.setAttribute('controls', '');
+      audTag.src = m.audio;
+      return el('div', cls, snd + audTag.outerHTML + tm);
+    }
+    return el('div', cls, snd + el('div', '', m.t) + tm);
+  }).join('');
+  box.scrollTop = box.scrollHeight;
 }

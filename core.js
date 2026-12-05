@@ -31,6 +31,15 @@ const RARITY = {
   mythic: { name: 'Мифический', color: '#ff4757', cls: 'r-mythic' }
 };
 
+const RARITY = {
+  common:     { name: 'Обычный', color: '#95a5a6', cls: '' },
+  rare:       { name: 'Редкий', color: '#3498db', cls: 'r-rare' },
+  epic:       { name: 'Эпический', color: '#af7ac5', cls: 'r-epic' },
+  legend:     { name: 'Легендарный', color: '#f1c40f', cls: 'r-legend' },
+  mythic:     { name: 'Мифический', color: '#ff4757', cls: 'r-mythic' },
+  impossible: { name: 'Невозможный', color: '#ffffff', cls: 'r-impossible' }
+};
+
 const GIFTS = [
   {id:'bear', e:'🧸', t:'Плюшевый мишка', p:15, r:'common'},
   {id:'rose', e:'🌹', t:'Красная роза', p:20, r:'common'},
@@ -55,8 +64,29 @@ const GIFTS = [
   {id:'phoenix', e:'🦅', t:'Огненный Феникс', p:2000, r:'mythic'},
   {id:'cup', e:'🏆', t:'Кубок Создателя', p:2500, r:'mythic'},
   {id:'galaxy', e:'🌌', t:'Галактика', p:3500, r:'mythic'},
-  {id:'universe', e:'🪐', t:'Властелин Миров', p:5000, r:'mythic'}
+  {id:'universe', e:'🪐', t:'Властелин Миров', p:5000, r:'mythic'},
+  {id:'imp_pepe', e:'🐸', t:'Черный Пепе', p:10000, r:'impossible', max:100},
+  {id:'imp_diamond', e:'💠', t:'Темный Алмаз', p:12000, r:'impossible', max:80},
+  {id:'imp_skull', e:'💀', t:'Череп Бездны', p:15000, r:'impossible', max:70},
+  {id:'imp_dragon', e:'🐲', t:'Пустотный Дракон', p:18000, r:'impossible', max:60},
+  {id:'imp_blade', e:'🗡️', t:'Клинок Тени', p:20000, r:'impossible', max:50},
+  {id:'imp_eye', e:'🧿', t:'Око Бездны', p:22000, r:'impossible', max:45},
+  {id:'imp_crown', e:'👑', t:'Корона Тьмы', p:25000, r:'impossible', max:40},
+  {id:'imp_meteor', e:'☄️', t:'Черный Метеор', p:28000, r:'impossible', max:35},
+  {id:'imp_hole', e:'🕳️', t:'Черная Дыра', p:30000, r:'impossible', max:30},
+  {id:'imp_ghost', e:'👻', t:'Призрак Эфира', p:33000, r:'impossible', max:25},
+  {id:'imp_cube', e:'🧊', t:'Куб Вечности', p:36000, r:'impossible', max:20},
+  {id:'imp_mask', e:'🎭', t:'Маска Фантома', p:40000, r:'impossible', max:18},
+  {id:'imp_trident', e:'🔱', t:'Трезубец Хаоса', p:45000, r:'impossible', max:15},
+  {id:'imp_crystal', e:'🔮', t:'Сфера Времени', p:50000, r:'impossible', max:12},
+  {id:'imp_star', e:'🌟', t:'Падшая Звезда', p:55000, r:'impossible', max:10},
+  {id:'imp_phoenix', e:'🐦‍🔥', t:'Феникс Пепла', p:60000, r:'impossible', max:8},
+  {id:'imp_heart', e:'🖤', t:'Черное Сердце', p:70000, r:'impossible', max:5},
+  {id:'imp_infinity', e:'♾️', t:'Знак Бесконечности', p:80000, r:'impossible', max:3},
+  {id:'imp_omega', e:'⚜️', t:'Печать Омеги', p:90000, r:'impossible', max:2},
+  {id:'imp_god', e:'🌌', t:'Абсолют Создателя', p:100000, r:'impossible', max:1}
 ];
+
 
 let me = '', chat = 'general', authMode = 'in';
 let mediaRec = null, audioChunks = new Array();

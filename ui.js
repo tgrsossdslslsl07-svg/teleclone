@@ -301,58 +301,47 @@ function openGifts(tab = 'shop') {
 
   showModal(el('div', 'm-top', el('b', '', 'Подарки 🎁 (' + db.users[me].gems + ' 💎)') + '<button class="ico" onclick="closeMod()">✕</button>') + tabs + body);
 }
-
+function grantGift(u, selPrefix = 'adm-g-') {
+  if (!isF(me)) return;
+  const giftId = document.getElementById(selPrefix + u).value;
+  const gift = GIFTS.find(g => g.id === giftId);
+  if (!gift) return;
+  saveDB(db => {
+    if (gift.max) {
+      if (!db.minted) db.minted = {};
+      db.minted[gift.id] = (db.minted[gift.id] || 0) + 1;
+    }
+    db.users[u].inv.push({ uid: Date.now() + Math.random(), gid: gift.id, e: gift.e, t: gift.t, r: gift.r || 'common', from: 'Основатель ⚜️' });
+    if (u !== me) {
+      const now = new Date().toLocaleTimeString(undefined, {hour:'2-digit', minute:'2-digit'});
+      db.msgs.push({ id: Date.now(), c: cKey(u), s: me, e: gift.e, t: gift.t, r: gift.r || 'common', time: now, type: 'gift' });
+    }
+  }).then(() => alert('Выдано: ' + gift.t));
+}
 
 function openAdmin() {
   if (!isF(me)) return;
   const db = getDB();
-  const opts = GIFTS.map(g => el('option', '', g.e + ' ' + g.t + ' (' + (RARITY[g.r]?.name || 'Обычный') + ')').replace('<option>', '<option value="' + g.id + '">')).join('');
+  const stdOpts = GIFTS.filter(g => g.r !== 'impossible').map(g => '<option value="' + g.id + '">' + g.e + ' ' + g.t + ' (' + (RARITY[g.r]?.name || 'Обычный') + ')</option>').join('');
+  const impOpts = GIFTS.filter(g => g.r === 'impossible').map(g => '<option value="' + g.id + '">' + g.e + ' ' + g.t + ' [Лимит: ' + getGiftLeft(g, db) + '/' + g.max + ']</option>').join('');
+
   const list = Object.keys(db.users).map(u => {
     const uo = db.users[u], cb = uo.b;
     const btns = Object.keys(BADGES).map(b => '<button class="' + (cb===b?'sel':'') + '" onclick="setB(\'' + u + '\',\'' + b + '\')">' + (b||'✖️') + '</button>').join('');
     const del = u !== me ? '<button class="sm-btn" style="background:#922b21" onclick="delU(\'' + u + '\')">Удалить</button>' : '';
-    const gems = '<button class="sm-btn" onclick="addGems(\'' + u + '\',100)">+100 💎</button><button class="sm-btn" onclick="addGems(\'' + u + '\',1000)">+1000 💎</button>' + del;
-    const giftSel = '<select id="adm-g-' + u + '">' + opts + '</select><button class="sm-btn" onclick="grantGift(\'' + u + '\')">🎁 Выдать</button>';
-    return el('div', 'u-row', el('b', '', uo.nick + ' (' + uo.tag + ') ' + cb + ' — ' + uo.gems + ' 💎') + el('div', 'b-btns', btns) + el('div', '', gems) + el('div', '', giftSel));
+    const gems = '<button class="sm-btn" onclick="addGems(\'' + u + '\',100)">+100 💎</button><button class="sm-btn" onclick="addGems(\'' + u + '\',10000)">+10000 💎</button>' + del;
+    const stdSel = '<div style="margin-top:6px"><select id="adm-g-' + u + '">' + stdOpts + '</select><button class="sm-btn" onclick="grantGift(\'' + u + '\',\'adm-g-\')">🎁 Выдать</button></div>';
+    const impSel = '<div style="margin-top:4px;background:#0a0a0c;padding:6px;border-radius:8px;border:1px solid #ffffff33"><div style="font-size:11px;color:#f5b041;font-weight:700">🖤 Невозможные подарки (20 шт.):</div><select id="adm-imp-' + u + '">' + impOpts + '</select><button class="sm-btn" style="background:#111;border:1px solid #fff" onclick="grantGift(\'' + u + '\',\'adm-imp-\')">🖤 Выдать редкий</button></div>';
+    return el('div', 'u-row', el('b', '', uo.nick + ' (' + uo.tag + ') ' + cb + ' — ' + uo.gems + ' 💎') + el('div', 'b-btns', btns) + el('div', '', gems) + stdSel + impSel);
   }).join('');
-  showModal(el('div', 'm-top', el('b', '', '⚜️ Админка') + '<button class="ico" onclick="closeMod()">✕</button>') + list + '<button class="btn" style="background:#922b21;margin-top:10px" onclick="clearMsgs()">🗑️ Очистить чаты</button>');
+
+  showModal(
+    el('div', 'm-top', el('b', '', '⚜️ Админ-панель') + '<button class="ico" onclick="closeMod()">✕</button>') +
+    list +
+    '<button class="btn" style="background:#2c3e50;margin-top:8px" onclick="resetGiftLimits()">🔄 Сбросить лимиты подарков</button>' +
+    '<button class="btn" style="background:#922b21;margin-top:8px" onclick="clearMsgs()">🗑️ Очистить чаты</button>'
+  );
 }
-
-function render(force = false) {
-  if (!me) return;
-  const db = getDB(), myObj = db.users[me];
-  if (!myObj) return;
-
-  const q = document.getElementById('search-in').value.trim().toLowerCase();
-  const currentMsgs = db.msgs.filter(m => m.c === cKey(chat));
-  const peerTypeTime = (chat !== 'general' && !isGrp(chat)) ? (db.typing?.[cKey(chat) + '__' + chat] || 0) : 0;
-  const isPeerTyping = (Date.now() - peerTypeTime) < 4000;
-  const myGroups = Object.values(db.groups || {}).filter(g => Array.isArray(g.members) && g.members.includes(me));
-
-  const newHash = JSON.stringify({ me, chat, q, myObj, chatUser: db.users[chat], myGroups, msgs: currentMsgs, isPeerTyping });
-  if (!force && newHash === lastRenderHash) return;
-  lastRenderHash = newHash;
-
-  document.getElementById('me').innerHTML = renderAvatar(me, myObj, 36) + el('div', '', el('b', '', myObj.nick + ' ' + myObj.b) + el('div', '', myObj.gems + ' 💎 ' + myObj.tag));
-
-  const cList = document.getElementById('c-list');
-  cList.innerHTML = '';
-
-  const makeItem = (avHtml, title, sub, isAct, onClickFn) => {
-    const div = document.createElement('div');
-    div.className = 'c-item' + (isAct ? ' act' : '');
-    div.innerHTML = avHtml + el('div', '', el('b', '', title) + el('div', '', sub));
-    div.onclick = onClickFn;
-    cList.appendChild(div);
-  };
-
-  if (q) {
-    const found = Object.keys(db.users).filter(u => u !== me && (db.users[u].tag.toLowerCase().includes(q) || db.users[u].nick.toLowerCase().includes(q)));
-    if (found.length) {
-      found.forEach(u => {
-        const uo = db.users[u];
-        makeItem(renderAvatar(u, uo), uo.nick + ' ' + (uo.b || ''), uo.tag, false, () => startChat(u));
-      });
     } else {
       cList.innerHTML = el('div', '', 'Никого не найдено');
     }

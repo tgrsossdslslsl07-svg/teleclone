@@ -76,6 +76,15 @@
   @keyframes pop { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
   @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+    #toast-box { position: fixed; top: 14px; right: 14px; z-index: 999; display: flex; flex-direction: column; gap: 8px; max-width: 340px; width: calc(100% - 28px); pointer-events: none; }
+  .toast { pointer-events: auto; background: #1e2c3a; border: 1px solid #5288c166; border-left: 4px solid var(--acc); border-radius: 12px; padding: 11px 14px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px #000a; cursor: pointer; animation: slideIn 0.25s ease-out; transition: 0.2s; }
+  .toast:hover { background: #253647; transform: translateY(-2px); }
+  .toast-body { flex: 1; min-width: 0; }
+  .toast-title { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toast-text { font-size: 13px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+</style>
+
 </style>
 </head>
 <body>
@@ -133,7 +142,7 @@
 
 <div class="modal" id="modal"><div class="m-box" id="m-content"></div></div>
 
-<script src="core.js?v=34"></script>
-<script src="ui.js?v=34"></script>
+<script src="core.js?v=35"></script>
+<script src="ui.js?v=35"></script>
 </body>
 </html>

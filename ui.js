@@ -171,14 +171,40 @@ function openInv() {
   const canGift = chat !== 'general' && !isGrp(chat);
   const items = u.inv.length ? u.inv.map((item, idx) => {
     const pin = sc.some(x => x.uid === item.uid);
+    const rCls = (RARITY[item.r]?.cls || '');
     const btn = '<button class="sm-btn" onclick="toggleShowcase(' + idx + ')">' + (pin ? 'Убрать' : '📌 В профиль') + '</button>';
     const giftBtn = canGift
       ? '<button class="sm-btn" style="background:#27ae60;margin-top:4px" onclick="sendGiftFromInv(' + idx + ')">🎁 Подарить</button>'
       : '';
-    return el('div', 'g-opt', rarBadge(item.r) + el('div', '', item.e) + el('b', '', item.t) + el('div', '', 'От: ' + item.from) + btn + '<br>' + giftBtn);
+    return el('div', 'g-opt ' + rCls, rarBadge(item.r) + el('div', '', item.e) + el('b', '', item.t) + el('div', '', 'От: ' + item.from) + btn + '<br>' + giftBtn);
   }).join('') : el('div', '', 'Инвентарь пуст');
 
   showModal(el('div', 'm-top', el('b', '', '🎒 Мои подарки') + '<button class="ico" onclick="closeMod()">✕</button>') + el('div', 'g-grid', items));
+}
+
+function openMarket(tab = 'buy') {
+  const db = getDB();
+  let body = '';
+  if (tab === 'buy') {
+    body = !db.market.length ? el('div', '', 'На рынке пусто') :
+      el('div', 'g-grid', db.market.map(lot => {
+        const seller = db.users[lot.seller]?.nick || lot.seller;
+        const rCls = (RARITY[lot.item.r]?.cls || '');
+        const btn = lot.seller === me
+          ? '<button class="sm-btn" style="background:#922b21" onclick="cancelLot(' + lot.id + ')">Снять</button>'
+          : '<button class="sm-btn" onclick="buyLot(' + lot.id + ')">Купить</button>';
+        return el('div', 'g-opt ' + rCls, rarBadge(lot.item.r) + el('div', '', lot.item.e) + el('b', '', lot.item.t) + el('div', '', seller) + el('div', 'price-tag', lot.price + ' 💎') + btn);
+      }).join(''));
+  } else {
+    const inv = db.users[me].inv;
+    body = !inv.length ? el('div', '', 'Нет подарков для продажи') :
+      inv.map((item, idx) => el('div', 'u-row', item.e + ' ' + item.t + ' (' + (RARITY[item.r]?.name || 'Обычный') + ') <input type="number" id="sell-p-' + idx + '" placeholder="Цена" min="1" style="width:80px"> <button class="sm-btn" onclick="listLot(' + idx + ')">Продать</button>')).join('');
+  }
+  const tabs = el('div', 'tabs',
+    '<button class="tab ' + (tab==='buy'?'act':'') + '" onclick="openMarket(\'buy\')">Купить</button>' +
+    '<button class="tab ' + (tab==='sell'?'act':'') + '" onclick="openMarket(\'sell\')">Продать</button>'
+  );
+  showModal(el('div', 'm-top', el('b', '', '🏪 Рынок (' + db.users[me].gems + ' 💎)') + '<button class="ico" onclick="closeMod()">✕</button>') + tabs + body);
 }
 
 function openMarket(tab = 'buy') {

@@ -128,19 +128,38 @@ document.getElementById('logout-btn').onclick = logout;
 
 async function renderAdminPanel() {
   const channels = await adminGetChannels();
-  document.getElementById('admin-channels-list').innerHTML = channels.map(c => `
-    <div class="card" style="border: 1px solid #eee;">
-      <strong>${c.username}</strong> ${c.is_verified ? '✔' : ''} ${c.is_banned ? '(ЗАБАНЕН)' : ''}
-      <br><small>Почта: ${c.contact_email || 'не указана'}</small>
-      <div style="display:flex; gap:5px; margin-top:8px;">
-        <button class="secondary" onclick="adminToggleField('${c.id}', 'is_approved', ${c.is_approved})">
-          ${c.is_approved ? 'Снять одобрение' : 'Одобрить канал'}
+  const container = document.getElementById('admin-channels-list');
+  
+  if (!channels.length) {
+    container.innerHTML = '<p style="color:var(--text-muted); margin-top:10px;">Пока нет ни одного паблика.</p>';
+    return;
+  }
+
+  container.innerHTML = channels.map(c => `
+    <div class="admin-item">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <strong>${c.username}</strong> ${c.is_verified ? '<span class="badge">✔</span>' : ''}
+          <div style="font-size:12px; color:var(--text-muted);">${c.contact_email || 'Без почты'}</div>
+        </div>
+        <div>
+          ${c.is_banned 
+            ? '<span class="status-pill pill-ban">Забанен</span>' 
+            : (c.is_approved 
+                ? '<span class="status-pill pill-ok">Одобрен</span>' 
+                : '<span class="status-pill pill-wait">Ждёт одобрения</span>')}
+        </div>
+      </div>
+
+      <div class="admin-actions">
+        <button class="${c.is_approved ? 'secondary' : 'success'}" onclick="adminToggleField('${c.id}', 'is_approved', ${c.is_approved})">
+          ${c.is_approved ? 'Отозвать доступ' : '✅ Одобрить паблик'}
         </button>
         <button class="secondary" onclick="adminToggleField('${c.id}', 'is_verified', ${c.is_verified})">
-          ${c.is_verified ? 'Убрать галочку' : 'Выдать галочку'}
+          ${c.is_verified ? 'Снять галочку' : '☑️ Выдать галочку'}
         </button>
-        <button class="danger" onclick="adminToggleField('${c.id}', 'is_banned', ${c.is_banned})">
-          ${c.is_banned ? 'Разбанить' : 'Забанить'}
+        <button class="danger" style="grid-column: span 2;" onclick="adminToggleField('${c.id}', 'is_banned', ${c.is_banned})">
+          ${c.is_banned ? '🔓 Разблокировать паблик' : '🚫 Заблокировать паблик'}
         </button>
       </div>
     </div>

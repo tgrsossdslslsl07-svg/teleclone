@@ -60,31 +60,20 @@ async function handleAuth(isRegister, username, password, contactEmail, role) {
   if (isRegister) {
     if (!contactEmail) return alert('Укажите вашу почту!');
 
-    const { data: existing } = await supabaseClient
-      .from('profiles')
-      .select('username')
-      .ilike('username', username.trim())
-      .maybeSingle();
-      
-    if (existing) return alert('Этот ник уже занят!');
-
-    const { data, error } = await supabaseClient.auth.signUp({ 
-      email: techEmail, 
-      password: password 
+    // Регистрируем через нашу SQL-функцию без лимита почты
+    const { data, error } = await supabaseClient.rpc('register_user_no_email', {
+      p_username: username.trim(),
+      p_password: password,
+      p_contact_email: contactEmail.trim(),
+      p_role: role
     });
-    if (error) return alert('Ошибка регистрации: ' + error.message);
 
-    const isApproved = role === 'user';
-    const { error: profError } = await supabaseClient.from('profiles').insert([{
-      id: data.user.id,
-      username: username.trim(),
-      contact_email: contactEmail.trim(),
-      role: role,
-      is_approved: isApproved
-    }]);
+    if (error) return alert('Ошибка: ' + error.message);
+    if (data?.error) return alert(data.error);
 
-    if (profError) return alert('Ошибка создания профиля: ' + profError.message);
-    alert(isApproved ? 'Регистрация успешна!' : 'Заявка на паблик отправлена. Ожидайте одобрения админа.');
+    // Сразу входим в созданный аккаунт
+    await supabaseClient.auth.signInWithPassword({ email: techEmail, password: password });
+    alert(role === 'user' ? 'Регистрация успешна!' : 'Заявка на паблик отправлена. Ожидайте одобрения админа.');
   } else {
     const { error } = await supabaseClient.auth.signInWithPassword({ 
       email: techEmail, 

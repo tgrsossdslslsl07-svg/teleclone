@@ -1,28 +1,18 @@
 let isRegisterMode = false;
 let onlySubsFeed = false;
 
-const VERIFIED_BADGE_SVG = `
-<svg class="verified-icon" viewBox="0 0 24 24" fill="none" xmlns="http://w3.org">
-  <defs>
-    <linearGradient id="vGrad" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#06b6d4"/>
-      <stop offset="100%" stop-color="#2563eb"/>
-    </linearGradient>
-  </defs>
-  <path d="M12 2.5C13.3 2.5 14.3 3.7 15.5 4.2C16.7 4.7 18.2 4.3 19.1 5.2C20 6.1 19.6 7.6 20.1 8.8C20.6 10 21.8 11 21.8 12.3C21.8 13.6 20.6 14.6 20.1 15.8C19.6 17 20 18.5 19.1 19.4C18.2 20.3 16.7 19.9 15.5 20.4C14.3 20.9 13.3 22.1 12 22.1C10.7 22.1 9.7 20.9 8.5 20.4C7.3 19.9 5.8 20.3 4.9 19.4C4 18.5 4.4 17 3.9 15.8C3.4 14.6 2.2 13.6 2.2 12.3C2.2 11 3.4 10 3.9 8.8C4.4 7.6 4 6.1 4.9 5.2C5.8 4.3 7.3 4.7 8.5 4.2C9.7 3.7 10.7 2.5 12 2.5Z" stroke="url(#vGrad)" stroke-width="2.2" stroke-linejoin="round"/>
-  <path d="M8.5 12.5L11 15L15.8 9.8" stroke="url(#vGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>`;
+const VERIFIED_BADGE_SVG = `<svg class="verified-icon" viewBox="0 0 24 24" fill="none" xmlns="http://w3.org"><defs><linearGradient id="vGrad" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><path d="M12 2.5C13.3 2.5 14.3 3.7 15.5 4.2C16.7 4.7 18.2 4.3 19.1 5.2C20 6.1 19.6 7.6 20.1 8.8C20.6 10 21.8 11 21.8 12.3C21.8 13.6 20.6 14.6 20.1 15.8C19.6 17 20 18.5 19.1 19.4C18.2 20.3 16.7 19.9 15.5 20.4C14.3 20.9 13.3 22.1 12 22.1C10.7 22.1 9.7 20.9 8.5 20.4C7.3 19.9 5.8 20.3 4.9 19.4C4 18.5 4.4 17 3.9 15.8C3.4 14.6 2.2 13.6 2.2 12.3C2.2 11 3.4 10 3.9 8.8C4.4 7.6 4 6.1 4.9 5.2C5.8 4.3 7.3 4.7 8.5 4.2C9.7 3.7 10.7 2.5 12 2.5Z" stroke="url(#vGrad)" stroke-width="2.2" stroke-linejoin="round"/><path d="M8.5 12.5L11 15L15.8 9.8" stroke="url(#vGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function applySavedTheme() {
-  const saved = localStorage.getItem('newsline_theme');
-  if (saved === 'light') document.body.classList.add('light-theme');
+  if (localStorage.getItem('newsline_theme') === 'light') {
+    document.body.classList.add('light-theme');
+  }
 }
 applySavedTheme();
 
 document.getElementById('theme-toggle-btn').onclick = () => {
   document.body.classList.toggle('light-theme');
-  const isLight = document.body.classList.contains('light-theme');
-  localStorage.setItem('newsline_theme', isLight ? 'light' : 'dark');
+  localStorage.setItem('newsline_theme', document.body.classList.contains('light-theme') ? 'light' : 'dark');
 };
 
 document.getElementById('toggle-auth-btn').onclick = () => {
@@ -69,9 +59,45 @@ function showApp() {
   }
 
   document.getElementById('edit-username').value = currentProfile.username;
-  document.getElementById('profile-role-badge').innerText = `Статус: ${currentProfile.role.toUpperCase()} ${currentProfile.role === 'channel' && !currentProfile.is_approved ? '(Ожидает одобрения)' : ''}`;
-  
+  renderMyProfileOverview();
   loadFeed();
+}
+
+// Отрисовка личной вкладки "Профиль" (подписки для юзера/админа, посты и лайки для канала)
+async function renderMyProfileOverview() {
+  const box = document.getElementById('my-profile-overview');
+  box.innerHTML = '<p style="color:var(--text-muted)">Загрузка данных профиля...</p>';
+  const info = await getFullProfileInfo(currentUser.id);
+
+  if (info.profile.role === 'channel') {
+    box.innerHTML = `
+      <div style="text-align:center;">
+        <img class="avatar" style="width:72px; height:72px; margin:0 auto 8px;" src="${info.profile.avatar_url || ''}">
+        <h3 class="username-row">${info.profile.username} ${info.profile.is_verified ? VERIFIED_BADGE_SVG : ''}</h3>
+        <div style="font-size:12px; color:var(--text-muted);">${info.profile.is_approved ? 'Одобренный паблик' : '⏳ Ожидает одобрения админа'}</div>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-num">${info.subsCount}</div><div class="stat-label">Подписчиков</div></div>
+          <div class="stat-box"><div class="stat-num">${info.posts.length}</div><div class="stat-label">Постов</div></div>
+          <div class="stat-box"><div class="stat-num">${info.totalLikes}</div><div class="stat-label">Лайков</div></div>
+        </div>
+      </div>
+      <h4 style="margin-top:12px;">Мои публикации:</h4>
+      <div id="my-channel-posts-list"></div>
+    `;
+    renderPosts(info.posts, document.getElementById('my-channel-posts-list'));
+  } else {
+    box.innerHTML = `
+      <h3 class="username-row">${info.profile.username} ${info.profile.role === 'admin' ? '👑' : ''}</h3>
+      <p style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">Роль: ${info.profile.role === 'admin' ? 'Владелец (Админ)' : 'Читатель'}</p>
+      <h4>⭐ Мои подписки (${info.following.length}):</h4>
+      ${info.following.length ? info.following.map(ch => `
+        <div class="post-header" style="background:var(--bg); padding:10px; border-radius:12px; margin-top:8px; margin-bottom:0;" onclick="openUserOrChannelModal('${ch.id}')">
+          <img class="avatar" style="width:36px; height:36px;" src="${ch.avatar_url || ''}">
+          <strong class="username-row">${ch.username} ${ch.is_verified ? VERIFIED_BADGE_SVG : ''}</strong>
+        </div>
+      `).join('') : '<p style="font-size:13px; color:var(--text-muted);">Вы пока ни на кого не подписаны.</p>'}
+    `;
+  }
 }
 
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -83,6 +109,7 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
       document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
     });
     if (tab === 'feed') loadFeed();
+    if (tab === 'profile') renderMyProfileOverview();
   };
 });
 
@@ -112,10 +139,12 @@ document.getElementById('publish-btn').onclick = async () => {
   document.getElementById('post-images').value = '';
   document.getElementById('char-count').innerText = '0 / 1000';
 };
-
-async function loadFeed() {
-  const posts = await fetchPosts({ onlySubs: onlySubsFeed });
+async function loadFeed(isSilent = false) {
   const container = document.getElementById('feed-list');
+  if (!isSilent && !container.innerHTML) {
+    container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">Загрузка ленты...</p>';
+  }
+  const posts = await fetchPosts({ onlySubs: onlySubsFeed });
   if (!posts.length && onlySubsFeed) {
     container.innerHTML = '<div class="card"><p style="color:var(--text-muted);text-align:center;">Вы ещё не подписаны ни на один канал или в них пока нет постов.</p></div>';
     return;
@@ -131,11 +160,13 @@ function renderPosts(posts, container) {
 
     return `
     <div class="card">
-      <div class="post-header" onclick="openChannelModal('${post.profiles?.id}')">
-        <img class="avatar" src="${post.profiles?.avatar_url || ''}" onerror="this.style.background='linear-gradient(135deg, #06b6d4, #2563eb)'">
+      <div class="post-header" onclick="openUserOrChannelModal('${post.profiles?.id}')">
+        <img class="avatar" src="${post.profiles?.avatar_url || ''}">
         <div>
-          <strong>${post.profiles?.username || 'Канал'}</strong>
-          ${post.profiles?.is_verified ? VERIFIED_BADGE_SVG : ''}
+          <div class="username-row">
+            <strong>${post.profiles?.username || 'Канал'}</strong>
+            ${post.profiles?.is_verified ? VERIFIED_BADGE_SVG : ''}
+          </div>
           <div style="font-size:11px; color:var(--text-muted);">${new Date(post.created_at).toLocaleString('ru-RU', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}</div>
         </div>
       </div>
@@ -147,7 +178,7 @@ function renderPosts(posts, container) {
       </div>
 
       <div class="post-actions">
-        <button class="action-btn ${isLiked ? 'liked' : ''}" onclick="handleLikeClick('${post.id}', ${isLiked})">
+        <button id="like-btn-${post.id}" class="action-btn ${isLiked ? 'liked' : ''}" onclick="handleLikeClick('${post.id}', ${isLiked}, ${likesCount})">
           ${isLiked ? '❤️' : '🤍'} ${likesCount}
         </button>
         <button class="action-btn" onclick="document.getElementById('comments-${post.id}').classList.toggle('hidden')">
@@ -158,7 +189,7 @@ function renderPosts(posts, container) {
       <div id="comments-${post.id}" class="comments-box hidden">
         ${comments.map(c => `
           <div class="comment-item">
-            <strong>${c.profiles?.username || 'Пользователь'}:</strong> ${c.content}
+            <span class="comment-author" onclick="openUserOrChannelModal('${c.author_id}')">${c.profiles?.username || 'Пользователь'}:</span> ${c.content}
           </div>
         `).join('')}
         <div class="comment-form">
@@ -172,60 +203,93 @@ function renderPosts(posts, container) {
   `}).join('');
 }
 
-async function handleLikeClick(postId, isLiked) {
+// Мгновенный лайк без ожидания ответа сервера
+async function handleLikeClick(postId, isLiked, currentCount) {
+  const btn = document.getElementById(`like-btn-${postId}`);
+  if (btn) {
+    const nextLiked = !isLiked;
+    const nextCount = nextLiked ? currentCount + 1 : Math.max(0, currentCount - 1);
+    btn.classList.toggle('liked', nextLiked);
+    btn.innerHTML = `${nextLiked ? '❤️' : '🤍'} ${nextCount}`;
+    btn.onclick = () => handleLikeClick(postId, nextLiked, nextCount);
+  }
   await toggleLike(postId, isLiked);
-  loadFeed();
 }
 
 async function handleSendComment(postId) {
   const input = document.getElementById(`comm-input-${postId}`);
-  if (!input.value.trim()) return;
-  await addComment(postId, input.value);
-  await loadFeed();
+  const text = input.value;
+  if (!text.trim()) return;
+  input.value = '';
+  await addComment(postId, text);
+  await loadFeed(true);
   document.getElementById(`comments-${postId}`)?.classList.remove('hidden');
 }
 
-async function openChannelModal(channelId) {
-  if (!channelId) return;
+// Единое окно просмотра профиля (и для Канала, и для Читателя/Админа)
+async function openUserOrChannelModal(targetId) {
+  if (!targetId) return;
   const modal = document.getElementById('channel-modal');
   const body = document.getElementById('channel-modal-body');
   modal.classList.remove('hidden');
-  body.innerHTML = '<p style="text-align:center;">Загрузка профиля...</p>';
+  body.innerHTML = '<p style="text-align:center; color:var(--text-muted);">Загрузка профиля...</p>';
 
-  const { profile, subsCount } = await getChannelProfile(channelId);
-  const posts = await fetchPosts({ channelId });
-  const isSub = mySubscriptions.includes(channelId);
+  const info = await getFullProfileInfo(targetId);
 
-  body.innerHTML = `
-    <div style="text-align:center; margin-bottom:16px;">
-      <img class="avatar" style="width:76px; height:76px; margin:0 auto 10px;" src="${profile.avatar_url || ''}">
-      <h2 style="margin-bottom:4px;">${profile.username} ${profile.is_verified ? VERIFIED_BADGE_SVG : ''}</h2>
-      <p style="font-size:13px; color:var(--text-muted);">Подписчиков: <strong>${subsCount}</strong></p>
-      ${profile.bio ? `<p style="margin-top:8px; font-size:14px;">${profile.bio}</p>` : ''}
-      ${profile.id !== currentUser.id ? `
-        <button id="modal-sub-btn" class="${isSub ? 'secondary' : ''}" style="margin-top:12px;">
-          ${isSub ? '✓ Вы подписаны' : '+ Подписаться'}
-        </button>
-      ` : ''}
-    </div>
-    <h4 style="margin-bottom:10px;">Публикации канала (${posts.length}):</h4>
-    <div id="modal-channel-posts"></div>
-  `;
+  if (info.profile.role === 'channel') {
+    document.getElementById('modal-title').innerText = 'Профиль канала';
+    const isSub = mySubscriptions.includes(targetId);
 
-  if (document.getElementById('modal-sub-btn')) {
-    document.getElementById('modal-sub-btn').onclick = async () => {
-      await toggleSubscribe(channelId);
-      openChannelModal(channelId);
-    };
+    body.innerHTML = `
+      <div style="text-align:center; margin-bottom:16px;">
+        <img class="avatar" style="width:76px; height:76px; margin:0 auto 10px;" src="${info.profile.avatar_url || ''}">
+        <h2 class="username-row" style="margin-bottom:4px;">${info.profile.username} ${info.profile.is_verified ? VERIFIED_BADGE_SVG : ''}</h2>
+        ${info.profile.bio ? `<p style="margin-top:6px; font-size:14px; color:var(--text-muted);">${info.profile.bio}</p>` : ''}
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-num">${info.subsCount}</div><div class="stat-label">Подписчиков</div></div>
+          <div class="stat-box"><div class="stat-num">${info.posts.length}</div><div class="stat-label">Постов</div></div>
+          <div class="stat-box"><div class="stat-num">${info.totalLikes}</div><div class="stat-label">Лайков</div></div>
+        </div>
+        ${info.profile.id !== currentUser.id ? `
+          <button id="modal-sub-btn" class="${isSub ? 'secondary' : ''}">
+            ${isSub ? '✓ Вы подписаны' : '+ Подписаться'}
+          </button>
+        ` : ''}
+      </div>
+      <h4 style="margin-bottom:10px;">Публикации:</h4>
+      <div id="modal-channel-posts"></div>
+    `;
+
+    if (document.getElementById('modal-sub-btn')) {
+      document.getElementById('modal-sub-btn').onclick = async () => {
+        await toggleSubscribe(targetId);
+        openUserOrChannelModal(targetId);
+      };
+    }
+    renderPosts(info.posts, document.getElementById('modal-channel-posts'));
+  } else {
+    document.getElementById('modal-title').innerText = 'Профиль пользователя';
+    body.innerHTML = `
+      <div style="text-align:center; margin-bottom:16px;">
+        <div class="avatar" style="width:68px; height:68px; margin:0 auto 10px; display:flex; align-items:center; justify-content:center; font-size:26px;">👤</div>
+        <h2>${info.profile.username} ${info.profile.role === 'admin' ? '👑' : ''}</h2>
+        <p style="font-size:13px; color:var(--text-muted);">${info.profile.role === 'admin' ? 'Владелец платформы' : 'Читатель'}</p>
+      </div>
+      <h4>⭐ Подписки пользователя (${info.following.length}):</h4>
+      ${info.following.length ? info.following.map(ch => `
+        <div class="post-header" style="background:var(--bg); padding:10px; border-radius:12px; margin-top:8px; margin-bottom:0;" onclick="openUserOrChannelModal('${ch.id}')">
+          <img class="avatar" style="width:36px; height:36px;" src="${ch.avatar_url || ''}">
+          <strong class="username-row">${ch.username} ${ch.is_verified ? VERIFIED_BADGE_SVG : ''}</strong>
+        </div>
+      `).join('') : '<p style="font-size:13px; color:var(--text-muted); margin-top:8px;">Ни на кого не подписан.</p>'}
+    `;
   }
-  renderPosts(posts, document.getElementById('modal-channel-posts'));
 }
 
 document.getElementById('close-modal-btn').onclick = () => {
   document.getElementById('channel-modal').classList.add('hidden');
 };
 
-// --- ПОИСК ---
 document.getElementById('search-input').oninput = async (e) => {
   const q = e.target.value.trim();
   const resDiv = document.getElementById('search-results');
@@ -236,9 +300,9 @@ document.getElementById('search-input').oninput = async (e) => {
 
   let html = '<h4 style="margin:10px 0;">Каналы:</h4>';
   html += channels.map(c => `
-    <div class="card post-header" onclick="openChannelModal('${c.id}')">
+    <div class="card post-header" onclick="openUserOrChannelModal('${c.id}')">
       <img class="avatar" src="${c.avatar_url || ''}">
-      <strong>${c.username} ${c.is_verified ? VERIFIED_BADGE_SVG : ''}</strong>
+      <strong class="username-row">${c.username} ${c.is_verified ? VERIFIED_BADGE_SVG : ''}</strong>
     </div>
   `).join('') || '<p style="color:var(--text-muted)">Каналов не найдено</p>';
 
@@ -247,7 +311,6 @@ document.getElementById('search-input').oninput = async (e) => {
   renderPosts(posts, document.getElementById('search-posts-container'));
 };
 
-// --- СОХРАНЕНИЕ ПРОФИЛЯ ---
 document.getElementById('save-profile-btn').onclick = () => {
   const newName = document.getElementById('edit-username').value;
   const newBio = document.getElementById('edit-bio').value;
@@ -257,7 +320,6 @@ document.getElementById('save-profile-btn').onclick = () => {
 
 document.getElementById('logout-btn').onclick = logout;
 
-// --- АДМИН-ПАНЕЛЬ ---
 async function renderAdminPanel() {
   const channels = await adminGetChannels();
   const container = document.getElementById('admin-channels-list');
@@ -271,7 +333,7 @@ async function renderAdminPanel() {
     <div class="admin-item">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <div>
-          <strong>${c.username}</strong> ${c.is_verified ? VERIFIED_BADGE_SVG : ''}
+          <div class="username-row"><strong>${c.username}</strong> ${c.is_verified ? VERIFIED_BADGE_SVG : ''}</div>
           <div style="font-size:12px; color:var(--text-muted);">${c.contact_email || 'Без почты'}</div>
         </div>
         <div>

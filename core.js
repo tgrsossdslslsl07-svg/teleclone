@@ -8,15 +8,31 @@ let currentProfile = null;
 let mySubscriptions = [];
 
 function loadSupabaseLib(url, fallbackUrl) {
+  let done = false;
   const s = document.createElement('script');
   s.src = url;
+  
+  const timer = setTimeout(() => {
+    if (!done && fallbackUrl) {
+      done = true;
+      s.remove();
+      loadSupabaseLib(fallbackUrl, null);
+    }
+  }, 3000); // Если за 3 секунды не загрузилось — сразу пробуем зеркало
+
   s.onload = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     initApp();
   };
   s.onerror = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
     if (fallbackUrl) loadSupabaseLib(fallbackUrl, null);
-    else alert('Ошибка сети: не удалось загрузить базу данных.');
+    else alert('Телефон не может подключиться к базе данных (проверьте интернет или VPN).');
   };
   document.head.appendChild(s);
 }

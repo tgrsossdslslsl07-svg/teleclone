@@ -366,6 +366,24 @@ document.getElementById('logout-btn').onclick = logout;
 async function renderAdminPanel() {
   const channels = await adminGetChannels();
   const container = document.getElementById('admin-channels-list');
-  const themeHtml = '<div class="admin-item" style="margin-bottom:16px; border-color:var(--primary);"><strong>🎨 Тема сайта для всех:</strong><div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px;"><button class="secondary" style="margin:0;padding:8px;font-size:12px;" onclick="adminSetGlobalTheme(\'default\')">🌑 Обычная</button><button class="secondary" style="margin:0;padding:8px;font-size:12px;" onclick="adminSetGlobalTheme(\'newyear\')">❄️ Новый год</button><button class="secondary" style="margin:0;padding:8px;font-size:12px;" onclick="adminSetGlobalTheme(\'autumn\')">🍂 Осень</button></div></div>';
-  container.innerHTML = themeHtml + channels.map(c => '<div class="admin-item"><div style="display:flex;justify-content:space-between;"><strong class="username-row">' + c.username + (c.is_verified ? VERIFIED_BADGE_SVG : '') + '</strong><span>' + (c.is_banned ? 'Забанен' : (c.is_approved ? 'Одобрен' : 'Ждёт')) + '</span></div><div class="admin-actions"><button class="' + (c.is_approved ? 'secondary' : 'success') + '" onclick="adminToggleField(\'' + c.id + '\',\'is_approved\',' + c.is_approved + ')">' + (c.is_approved ? 'Отозвать' : '✅ Одобрить') + '</button><button class="secondary" onclick="adminToggleField(\'' + c.id + '\',\'is_verified\',' + c.is_verified + ')">' + (c.is_verified ? 'Снять галку' : '☑️ Галочка') + '</button><button class="danger" style="grid-column:span 2;" onclick="adminToggleField(\'' + c.id + '\',\'is_banned\',' + c.is_banned + ')">' + (c.is_banned ? '🔓 Разбанить' : '🚫 Забанить') + '</button></div></div>').join('');
+
+  const onlineHtml = `
+    <div class="admin-item" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; border-color:var(--success);">
+      <span style="font-weight:600;">🟢 Сейчас онлайн:</span>
+      <strong id="admin-online-counter" style="color:var(--success); font-size:16px;">${currentOnlineCount} / ${MAX_ONLINE_USERS}</strong>
+    </div>
+  `;
+
+  const themeHtml = `
+    <div class="admin-item" style="margin-bottom:16px; border-color:var(--primary);">
+      <strong>🎨 Тема сайта для всех:</strong>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px;">
+        <button class="secondary" style="margin:0;padding:8px;font-size:12px;" onclick="adminSetGlobalTheme('default')">🌑 Обычная</button>
+        <button class="secondary" style="margin:0;padding:8px;font-size:12px;" onclick="adminSetGlobalTheme('newyear')">❄️ Новый год</button>
+        <button class="secondary" style="margin:0;padding:8px;font-size:12px;" onclick="adminSetGlobalTheme('autumn')">🍂 Осень</button>
+      </div>
+    </div>
+  `;
+
+  container.innerHTML = onlineHtml + themeHtml + channels.map(c => '<div class="admin-item"><div style="display:flex;justify-content:space-between;"><strong class="username-row">' + c.username + (c.is_verified ? VERIFIED_BADGE_SVG : '') + '</strong><span>' + (c.is_banned ? 'Забанен' : (c.is_approved ? 'Одобрен' : 'Ждёт')) + '</span></div><div class="admin-actions"><button class="' + (c.is_approved ? 'secondary' : 'success') + '" onclick="adminToggleField(\'' + c.id + '\',\'is_approved\',' + c.is_approved + ')">' + (c.is_approved ? 'Отозвать' : '✅ Одобрить') + '</button><button class="secondary" onclick="adminToggleField(\'' + c.id + '\',\'is_verified\',' + c.is_verified + ')">' + (c.is_verified ? 'Снять галку' : '☑️ Галочка') + '</button><button class="danger" style="grid-column:span 2;" onclick="adminToggleField(\'' + c.id + '\',\'is_banned\',' + c.is_banned + ')">' + (c.is_banned ? '🔓 Разбанить' : '🚫 Забанить') + '</button></div></div>').join('');
 }

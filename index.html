@@ -28,7 +28,7 @@
     }
 
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 0; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 80px; line-height: 1.5; transition: background 0.25s, color 0.25s; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 80px; line-height: 1.5; transition: background 0.2s, color 0.2s; }
     
     .header-bar {
       position: sticky; top: 0; z-index: 10;
@@ -64,40 +64,36 @@
       border: none; border-radius: 12px; font-size: 14px; font-weight: 600;
       cursor: pointer; transition: transform 0.1s, opacity 0.2s;
     }
-    button:active { transform: scale(0.98); }
+    button:active { transform: scale(0.97); }
     button.danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
     button.success { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
     button.secondary { background: var(--border); color: var(--text); }
 
-    /* Фильтры ленты */
     .feed-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
     .feed-tab-btn { margin-top: 0; background: var(--card); color: var(--text-muted); border: 1px solid var(--border); }
     .feed-tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
-    /* Нижняя навигация */
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
       background: var(--header-bg); backdrop-filter: blur(12px);
       display: flex; border-top: 1px solid var(--border); height: 65px;
     }
-    .nav-btn {
-      flex: 1; background: none; color: var(--text-muted);
-      border-radius: 0; margin: 0; font-size: 13px;
-    }
+    .nav-btn { flex: 1; background: none; color: var(--text-muted); border-radius: 0; margin: 0; font-size: 13px; }
     .nav-btn.active { color: var(--primary); font-weight: 700; }
 
-    /* Посты и аватарки */
+    /* Посты, аватарки и выровненная галочка */
     .post-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; cursor: pointer; }
     .avatar {
       width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
       background: linear-gradient(135deg, #06b6d4, #2563eb);
     }
-    .verified-icon { width: 18px; height: 18px; vertical-align: middle; margin-left: 4px; display: inline-block; }
+    .username-row { display: inline-flex; align-items: center; gap: 4px; }
+    .verified-icon { width: 17px; height: 17px; flex-shrink: 0; transform: translateY(-1.5px); }
+    
     .post-content { font-size: 15px; white-space: pre-wrap; word-break: break-word; }
     .post-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 12px; }
     .post-images img { width: 100%; border-radius: 12px; max-height: 280px; object-fit: cover; border: 1px solid var(--border); }
 
-    /* Лайки и комментарии */
     .post-actions { display: flex; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
     .action-btn {
       margin-top: 0; padding: 8px 12px; background: var(--bg); color: var(--text);
@@ -107,11 +103,18 @@
     
     .comments-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
     .comment-item { background: var(--bg); padding: 8px 12px; border-radius: 10px; margin-top: 6px; font-size: 13px; }
+    .comment-author { font-weight: 700; cursor: pointer; color: var(--primary); }
     .comment-form { display: flex; gap: 6px; margin-top: 8px; }
     .comment-form input { margin-top: 0; padding: 8px 12px; font-size: 13px; }
     .comment-form button { margin-top: 0; width: auto; padding: 8px 14px; }
 
-    /* Модальное окно профиля канала */
+    /* Сетка статистики профиля */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; text-align: center; }
+    .stat-box { background: var(--bg); padding: 10px; border-radius: 12px; border: 1px solid var(--border); }
+    .stat-num { font-size: 18px; font-weight: 800; color: var(--primary); }
+    .stat-label { font-size: 12px; color: var(--text-muted); }
+
+    /* Модальное окно профиля */
     .modal-overlay {
       position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.75);
       display: flex; align-items: flex-end; justify-content: center;
@@ -122,7 +125,6 @@
       border-top: 1px solid var(--border);
     }
 
-    /* Админ карточки */
     .admin-item { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 12px; }
     .admin-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .admin-actions button { margin-top: 0; padding: 9px; font-size: 13px; }
@@ -186,11 +188,14 @@
       <div id="search-results"></div>
     </div>
 
-    <!-- Вкладка 3: Профиль и Админка -->
+    <!-- Вкладка 3: Профиль -->
     <div id="tab-profile" class="hidden">
+      <!-- Динамическая карточка статистики / подписок текущего пользователя -->
+      <div id="my-profile-overview" class="card"></div>
+
+      <!-- Настройки профиля -->
       <div class="card">
-        <h3>⚙️ Настройки профиля</h3>
-        <p id="profile-role-badge" style="color: var(--text-muted); font-size: 14px; margin-bottom: 8px;"></p>
+        <h3>⚙️ Настройки аккаунта</h3>
         <label style="font-size:13px; color:var(--text-muted);">Никнейм:</label>
         <input type="text" id="edit-username" placeholder="Новый ник">
         
@@ -214,25 +219,24 @@
   </div>
 </div>
 
-<!-- МОДАЛЬНОЕ ОКНО ПРОФИЛЯ КАНАЛА -->
+<!-- МОДАЛЬНОЕ ОКНО ПРОФИЛЯ -->
 <div id="channel-modal" class="modal-overlay hidden">
   <div class="modal-sheet">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-      <h3>Профиль канала</h3>
+      <h3 id="modal-title">Профиль</h3>
       <button id="close-modal-btn" class="secondary" style="width:auto; margin:0; padding:6px 12px;">✕ Закрыть</button>
     </div>
     <div id="channel-modal-body"></div>
   </div>
 </div>
 
-<!-- Нижняя навигация -->
 <nav id="bottom-nav" class="bottom-nav hidden">
   <button class="nav-btn active" data-tab="feed">📰 Лента</button>
   <button class="nav-btn" data-tab="search">🔍 Поиск</button>
   <button class="nav-btn" data-tab="profile">👤 Профиль</button>
 </nav>
 
-<script src="core.js?v=6"></script>
-<script src="ui.js?v=6"></script>
+<script src="core.js?v=7"></script>
+<script src="ui.js?v=7"></script>
 </body>
 </html>

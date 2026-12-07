@@ -25,22 +25,55 @@ function loadSupabaseLib(url, fallbackUrl) {
     done = true;
     clearTimeout(timer);
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    initApp();
-  };
-  s.onerror = () => {
-    if (done) return;
-    done = true;
-    clearTimeout(timer);
-    if (fallbackUrl) loadSupabaseLib(fallbackUrl, null);
-    else alert('Телефон не может подключиться к базе данных (проверьте интернет или VPN).');
-  };
-  document.head.appendChild(s);
+   const MAX_ONLINE_USERS = 200;
+let presenceJoined = false;
+
+async function initApp() {
+  await loadGlobalTheme();
+
+  // Создаём комнату подсчёта живого онлайна
+  const room = supabaseClient.channel('pulse-online-limit', {
+    config: { presence: { key: Math.random().toString(36).substring(2) } }
+  });
+
+  room
+    .on('presence', { event: 'sync' }, async () => {
+      if (presenceJoined) return; // Если пользователь уже внутри — не выкидываем его
+
+      const state = room.presenceState();
+      const onlineCount = Object.keys(state).length;
+
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session) {
+        currentUser = session.user;
+        await loadCurrentProfile();
+      }
+
+      // Проверяем: если уже 200 человек (и это не Админ) — закрываем вход
+      const isAdmin = currentProfile?.role === 'admin';
+      if (onlineCount > MAX_ONLINE_USERS && !isAdmin) {
+        await room.untrack();
+        document.getElementById('server-full-screen').classList.remove('hidden');
+        return;
+      }
+
+      // Место есть! Фиксируем вход и запускаем приложение
+      presenceJoined = true;
+      if (currentProfile) {
+        await loadMySubscriptions();
+        setupRealtimeSync();
+        showApp();
+      } else {
+        showAuth();
+      }
+    })
+    .subscribe(async (status) => {
+      if (status === 'SUBSCRIBED') {
+        await room.track({ online_at: new Date().toISOString() });
+      }
+    });
 }
 
-loadSupabaseLib(
-  'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2' + '/dist/umd/supabase.min.js',
-  'https://' + 'unpkg.com' + '/@supabase/supabase-js@2' + '/dist/umd/supabase.js'
-);
 
 function makeTechEmail(username) {
   const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');

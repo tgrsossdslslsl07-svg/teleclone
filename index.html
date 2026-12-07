@@ -8,24 +8,34 @@
     :root {
       --bg: #0f172a;
       --card: #1e293b;
-      --card-hover: #263349;
       --text: #f8fafc;
       --text-muted: #94a3b8;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
+      --primary: #0ea5e9;
+      --primary-hover: #0284c7;
       --danger: #ef4444;
       --success: #10b981;
       --border: #334155;
+      --header-bg: rgba(15, 23, 42, 0.88);
+    }
+
+    body.light-theme {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --header-bg: rgba(255, 255, 255, 0.88);
     }
 
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 0; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 80px; line-height: 1.5; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 80px; line-height: 1.5; transition: background 0.25s, color 0.25s; }
     
     .header-bar {
       position: sticky; top: 0; z-index: 10;
-      background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px);
+      background: var(--header-bg); backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 14px 20px; text-align: center; font-weight: 800; font-size: 18px; letter-spacing: 0.5px;
+      padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;
+      font-weight: 800; font-size: 18px;
     }
     .header-bar span { color: var(--primary); }
 
@@ -35,68 +45,88 @@
     .card {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 16px; padding: 18px; margin-bottom: 16px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
     }
 
-    h2, h3, h4 { margin-bottom: 12px; font-weight: 700; }
+    h2, h3, h4 { margin-bottom: 10px; font-weight: 700; }
     
     input, textarea, select {
-      width: 100%; padding: 12px 14px; margin-top: 10px;
+      width: 100%; padding: 12px 14px; margin-top: 8px;
       background: var(--bg); color: var(--text);
       border: 1px solid var(--border); border-radius: 12px;
-      font-size: 15px; outline: none; transition: border 0.2s;
+      font-size: 15px; outline: none;
     }
     input:focus, textarea:focus, select:focus { border-color: var(--primary); }
 
     button {
-      width: 100%; padding: 12px; margin-top: 12px;
+      width: 100%; padding: 11px; margin-top: 10px;
       background: var(--primary); color: #fff;
-      border: none; border-radius: 12px; font-size: 15px; font-weight: 600;
-      cursor: pointer; transition: transform 0.1s, background 0.2s;
+      border: none; border-radius: 12px; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: transform 0.1s, opacity 0.2s;
     }
     button:active { transform: scale(0.98); }
-    button:hover { background: var(--primary-hover); }
     button.danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
-    button.danger:hover { background: var(--danger); color: #fff; }
     button.success { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
-    button.success:hover { background: var(--success); color: #fff; }
     button.secondary { background: var(--border); color: var(--text); }
+
+    /* Фильтры ленты */
+    .feed-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .feed-tab-btn { margin-top: 0; background: var(--card); color: var(--text-muted); border: 1px solid var(--border); }
+    .feed-tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 
     /* Нижняя навигация */
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
-      background: rgba(30, 41, 59, 0.92); backdrop-filter: blur(12px);
+      background: var(--header-bg); backdrop-filter: blur(12px);
       display: flex; border-top: 1px solid var(--border); height: 65px;
     }
     .nav-btn {
       flex: 1; background: none; color: var(--text-muted);
       border-radius: 0; margin: 0; font-size: 13px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
     }
-    .nav-btn:hover { background: none; }
     .nav-btn.active { color: var(--primary); font-weight: 700; }
 
-    /* Посты */
-    .post-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    /* Посты и аватарки */
+    .post-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; cursor: pointer; }
     .avatar {
-      width: 44px; height: 44px; border-radius: 50%; object-fit: cover;
-      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-      display: flex; align-items: center; justify-content: center; font-weight: bold; color: #fff;
+      width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+      background: linear-gradient(135deg, #06b6d4, #2563eb);
     }
-    .badge {
-      display: inline-flex; align-items: center; justify-content: center;
-      background: var(--primary); color: #fff; font-size: 11px;
-      width: 18px; height: 18px; border-radius: 50%; margin-left: 4px;
-    }
-    .post-content { font-size: 15px; white-space: pre-wrap; word-break: break-word; color: #e2e8f0; }
+    .verified-icon { width: 18px; height: 18px; vertical-align: middle; margin-left: 4px; display: inline-block; }
+    .post-content { font-size: 15px; white-space: pre-wrap; word-break: break-word; }
     .post-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 12px; }
     .post-images img { width: 100%; border-radius: 12px; max-height: 280px; object-fit: cover; border: 1px solid var(--border); }
+
+    /* Лайки и комментарии */
+    .post-actions { display: flex; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .action-btn {
+      margin-top: 0; padding: 8px 12px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; width: auto; flex: 1; font-size: 13px;
+    }
+    .action-btn.liked { color: #f43f5e; border-color: rgba(244, 63, 94, 0.4); background: rgba(244, 63, 94, 0.1); }
+    
+    .comments-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
+    .comment-item { background: var(--bg); padding: 8px 12px; border-radius: 10px; margin-top: 6px; font-size: 13px; }
+    .comment-form { display: flex; gap: 6px; margin-top: 8px; }
+    .comment-form input { margin-top: 0; padding: 8px 12px; font-size: 13px; }
+    .comment-form button { margin-top: 0; width: auto; padding: 8px 14px; }
+
+    /* Модальное окно профиля канала */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.75);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .modal-sheet {
+      background: var(--card); width: 100%; max-width: 580px; max-height: 90vh;
+      border-radius: 20px 20px 0 0; padding: 20px; overflow-y: auto;
+      border-top: 1px solid var(--border);
+    }
 
     /* Админ карточки */
     .admin-item { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 12px; }
     .admin-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .admin-actions button { margin-top: 0; padding: 9px; font-size: 13px; }
-    .status-pill { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-top: 4px; }
+    .status-pill { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
     .pill-wait { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
     .pill-ok { background: rgba(16, 185, 129, 0.2); color: #34d399; }
     .pill-ban { background: rgba(239, 68, 68, 0.2); color: #f87171; }
@@ -104,7 +134,10 @@
 </head>
 <body>
 
-<div class="header-bar">News<span>Line</span></div>
+<div class="header-bar">
+  <div>News<span>Line</span></div>
+  <button id="theme-toggle-btn" style="width:auto; margin:0; padding:6px 12px; font-size:13px;" class="secondary">🌓 Тема</button>
+</div>
 
 <div class="container">
   <!-- ЭКРАН АВТОРИЗАЦИИ -->
@@ -125,8 +158,13 @@
 
   <!-- ОСНОВНОЕ ПРИЛОЖЕНИЕ -->
   <div id="app-screen" class="hidden">
-    <!-- Вкладка 1: Рекомендации -->
+    <!-- Вкладка 1: Лента -->
     <div id="tab-feed">
+      <div class="feed-tabs">
+        <button id="filter-all-btn" class="feed-tab-btn active">🔥 Рекомендации</button>
+        <button id="filter-subs-btn" class="feed-tab-btn">⭐ Мои подписки</button>
+      </div>
+
       <div id="create-post-box" class="card hidden">
         <h3>✍️ Новая публикация</h3>
         <textarea id="post-text" rows="3" maxlength="1000" placeholder="Поделитесь новостью... (до 1000 символов)"></textarea>
@@ -153,12 +191,16 @@
       <div class="card">
         <h3>⚙️ Настройки профиля</h3>
         <p id="profile-role-badge" style="color: var(--text-muted); font-size: 14px; margin-bottom: 8px;"></p>
-        <label style="font-size:13px; color:var(--text-muted);">Изменить никнейм:</label>
+        <label style="font-size:13px; color:var(--text-muted);">Никнейм:</label>
         <input type="text" id="edit-username" placeholder="Новый ник">
-        <div id="channel-avatar-upload" class="hidden" style="margin-top: 12px;">
-          <label style="font-size:13px; color:var(--text-muted);">Аватарка паблика:</label>
+        
+        <div id="channel-settings" class="hidden">
+          <label style="font-size:13px; color:var(--text-muted); display:block; margin-top:10px;">Описание паблика:</label>
+          <textarea id="edit-bio" rows="2" placeholder="О чём ваш канал?"></textarea>
+          <label style="font-size:13px; color:var(--text-muted); display:block; margin-top:10px;">Аватарка паблика:</label>
           <input type="file" id="avatar-input" accept="image/*">
         </div>
+        
         <button id="save-profile-btn">Сохранить изменения</button>
         <button id="logout-btn" class="secondary">Выйти из аккаунта</button>
       </div>
@@ -166,10 +208,20 @@
       <!-- Админ панель -->
       <div id="admin-panel" class="card hidden">
         <h3>👑 Панель владельца</h3>
-        <p style="font-size: 13px; color: var(--text-muted);">Управление заявками, галочками и блокировкой пабликов</p>
         <div id="admin-channels-list"></div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО ПРОФИЛЯ КАНАЛА -->
+<div id="channel-modal" class="modal-overlay hidden">
+  <div class="modal-sheet">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3>Профиль канала</h3>
+      <button id="close-modal-btn" class="secondary" style="width:auto; margin:0; padding:6px 12px;">✕ Закрыть</button>
+    </div>
+    <div id="channel-modal-body"></div>
   </div>
 </div>
 
@@ -180,7 +232,7 @@
   <button class="nav-btn" data-tab="profile">👤 Профиль</button>
 </nav>
 
-<script src="core.js?v=3"></script>
-<script src="ui.js?v=3"></script>
+<script src="core.js?v=4"></script>
+<script src="ui.js?v=4"></script>
 </body>
 </html>

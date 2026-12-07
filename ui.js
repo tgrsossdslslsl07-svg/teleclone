@@ -1,19 +1,88 @@
 let isRegisterMode = false;
 let onlySubsFeed = false;
+let weatherParticles = [];
+let weatherAnimId = null;
 
 const VERIFIED_BADGE_SVG = `<svg class="verified-icon" viewBox="0 0 24 24" fill="none" xmlns="http://w3.org"><defs><linearGradient id="vGrad" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><path d="M12 2.5C13.3 2.5 14.3 3.7 15.5 4.2C16.7 4.7 18.2 4.3 19.1 5.2C20 6.1 19.6 7.6 20.1 8.8C20.6 10 21.8 11 21.8 12.3C21.8 13.6 20.6 14.6 20.1 15.8C19.6 17 20 18.5 19.1 19.4C18.2 20.3 16.7 19.9 15.5 20.4C14.3 20.9 13.3 22.1 12 22.1C10.7 22.1 9.7 20.9 8.5 20.4C7.3 19.9 5.8 20.3 4.9 19.4C4 18.5 4.4 17 3.9 15.8C3.4 14.6 2.2 13.6 2.2 12.3C2.2 11 3.4 10 3.9 8.8C4.4 7.6 4 6.1 4.9 5.2C5.8 4.3 7.3 4.7 8.5 4.2C9.7 3.7 10.7 2.5 12 2.5Z" stroke="url(#vGrad)" stroke-width="2.2" stroke-linejoin="round"/><path d="M8.5 12.5L11 15L15.8 9.8" stroke="url(#vGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-function applySavedTheme() {
-  if (localStorage.getItem('newsline_theme') === 'light') {
-    document.body.classList.add('light-theme');
-  }
+// 1. Личный переключатель пользователя (Тёмная / Светлая)
+function applyUserColorMode() {
+  const isLight = localStorage.getItem('pulse_light_mode') === 'true';
+  document.body.classList.toggle('light-mode', isLight);
+  const btn = document.getElementById('mode-toggle-btn');
+  if (btn) btn.innerText = isLight ? '🌙 Тёмная' : '☀️ Светлая';
 }
-applySavedTheme();
+applyUserColorMode();
 
-document.getElementById('theme-toggle-btn').onclick = () => {
-  document.body.classList.toggle('light-theme');
-  localStorage.setItem('newsline_theme', document.body.classList.contains('light-theme') ? 'light' : 'dark');
+document.getElementById('mode-toggle-btn').onclick = () => {
+  const nextLight = !document.body.classList.contains('light-mode');
+  localStorage.setItem('pulse_light_mode', nextLight);
+  applyUserColorMode();
 };
+
+// 2. Глобальный сезон от Админа (Обычная / Новый год / Осень)
+function applyTheme(themeId) {
+  document.body.classList.remove('theme-newyear', 'theme-autumn');
+  if (themeId === 'newyear') document.body.classList.add('theme-newyear');
+  if (themeId === 'autumn') document.body.classList.add('theme-autumn');
+  startWeatherEffect(themeId);
+}
+
+function startWeatherEffect(themeId) {
+  const canvas = document.getElementById('weather-canvas');
+  const ctx = canvas.getContext('2d');
+  if (weatherAnimId) cancelAnimationFrame(weatherAnimId);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (themeId === 'default') return;
+
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const count = themeId === 'newyear' ? 55 : 28;
+  const leafColors = ['#f59e0b', '#ea580c', '#dc2626', '#d97706'];
+
+  weatherParticles = Array.from({ length: count }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: themeId === 'newyear' ? (Math.random() * 3 + 1.5) : (Math.random() * 5 + 4),
+    speedY: Math.random() * 1.2 + 0.6,
+    speedX: Math.random() * 1 - 0.5,
+    angle: Math.random() * Math.PI * 2,
+    spin: (Math.random() - 0.5) * 0.04,
+    color: leafColors[Math.floor(Math.random() * leafColors.length)]
+  }));
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of weatherParticles) {
+      p.y += p.speedY;
+      p.x += p.speedX + Math.sin(p.angle) * 0.4;
+      p.angle += p.spin;
+
+      if (p.y > canvas.height + 10) { p.y = -10; p.x = Math.random() * canvas.width; }
+      if (p.x > canvas.width + 10) p.x = -10;
+      if (p.x < -10) p.x = canvas.width + 10;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (themeId === 'newyear') {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.rotate(p.angle);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.r, p.r * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    weatherAnimId = requestAnimationFrame(draw);
+  }
+  draw();
+}
 
 document.getElementById('toggle-auth-btn').onclick = () => {
   isRegisterMode = !isRegisterMode;
@@ -63,7 +132,6 @@ function showApp() {
   loadFeed();
 }
 
-// Отрисовка личной вкладки "Профиль" (подписки для юзера/админа, посты и лайки для канала)
 async function renderMyProfileOverview() {
   const box = document.getElementById('my-profile-overview');
   box.innerHTML = '<p style="color:var(--text-muted)">Загрузка данных профиля...</p>';
@@ -203,7 +271,6 @@ function renderPosts(posts, container) {
   `}).join('');
 }
 
-// Мгновенный лайк без ожидания ответа сервера
 async function handleLikeClick(postId, isLiked, currentCount) {
   const btn = document.getElementById(`like-btn-${postId}`);
   if (btn) {
@@ -226,7 +293,6 @@ async function handleSendComment(postId) {
   document.getElementById(`comments-${postId}`)?.classList.remove('hidden');
 }
 
-// Единое окно просмотра профиля (и для Канала, и для Читателя/Админа)
 async function openUserOrChannelModal(targetId) {
   if (!targetId) return;
   const modal = document.getElementById('channel-modal');
@@ -323,13 +389,24 @@ document.getElementById('logout-btn').onclick = logout;
 async function renderAdminPanel() {
   const channels = await adminGetChannels();
   const container = document.getElementById('admin-channels-list');
-  
+
+  const themeControlsHtml = `
+    <div class="admin-item" style="margin-bottom: 16px; border-color: var(--primary);">
+      <strong>🎨 Тема оформления для всех пользователей:</strong>
+      <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; margin-top:10px;">
+        <button class="secondary" style="margin:0; padding:8px; font-size:12px;" onclick="adminSetGlobalTheme('default')">🌑 Обычная</button>
+        <button class="secondary" style="margin:0; padding:8px; font-size:12px;" onclick="adminSetGlobalTheme('newyear')">❄️ Новый год</button>
+        <button class="secondary" style="margin:0; padding:8px; font-size:12px;" onclick="adminSetGlobalTheme('autumn')">🍂 Осень</button>
+      </div>
+    </div>
+  `;
+
   if (!channels.length) {
-    container.innerHTML = '<p style="color:var(--text-muted); margin-top:10px;">Пока нет ни одного паблика.</p>';
+    container.innerHTML = themeControlsHtml + '<p style="color:var(--text-muted); margin-top:10px;">Пока нет ни одного паблика.</p>';
     return;
   }
 
-  container.innerHTML = channels.map(c => `
+  container.innerHTML = themeControlsHtml + channels.map(c => `
     <div class="admin-item">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <div>
@@ -339,7 +416,7 @@ async function renderAdminPanel() {
         <div>
           ${c.is_banned 
             ? '<span class="status-pill pill-ban">Забанен</span>' 
-            : (c.is_approved 
+                        : (c.is_approved 
                 ? '<span class="status-pill pill-ok">Одобрен</span>' 
                 : '<span class="status-pill pill-wait">Ждёт одобрения</span>')}
         </div>
@@ -359,3 +436,4 @@ async function renderAdminPanel() {
     </div>
   `).join('');
 }
+

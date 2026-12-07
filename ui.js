@@ -6,14 +6,16 @@ document.getElementById('toggle-auth-btn').onclick = () => {
   document.getElementById('auth-title').innerText = isRegisterMode ? 'Регистрация' : 'Вход';
   document.getElementById('reg-fields').classList.toggle('hidden', !isRegisterMode);
   document.getElementById('auth-submit-btn').innerText = isRegisterMode ? 'Зарегистрироваться' : 'Войти';
+  document.getElementById('toggle-auth-btn').innerText = isRegisterMode ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Регистрация';
 };
 
+// Отправка формы Входа / Регистрации (Ник + Пароль, затем Почта)
 document.getElementById('auth-submit-btn').onclick = () => {
-  const email = document.getElementById('email').value;
-  const pass = document.getElementById('password').value;
   const user = document.getElementById('username').value;
+  const pass = document.getElementById('password').value;
+  const email = document.getElementById('contact-email').value;
   const role = document.getElementById('role-select').value;
-  handleAuth(isRegisterMode, email, pass, user, role);
+  handleAuth(isRegisterMode, user, pass, email, role);
 };
 
 function showAuth() {
@@ -87,7 +89,7 @@ function renderPosts(posts, container) {
   container.innerHTML = posts.map(post => `
     <div class="card">
       <div class="post-header">
-        <img class="avatar" src="${post.profiles?.avatar_url || 'https://placeholder.com'}">
+        <img class="avatar" src="${post.profiles?.avatar_url || 'https://placehold.co'}">
         <div>
           <strong>${post.profiles?.username || 'Канал'}</strong>
           ${post.profiles?.is_verified ? '<span class="badge">✔</span>' : ''}
@@ -114,7 +116,7 @@ document.getElementById('search-input').oninput = async (e) => {
   let html = '<h4>Каналы:</h4>';
   html += channels.map(c => `
     <div class="card post-header">
-      <img class="avatar" src="${c.avatar_url || 'https://placeholder.com'}">
+      <img class="avatar" src="${c.avatar_url || 'https://placehold.co'}">
       <strong>${c.username} ${c.is_verified ? '<span class="badge">✔</span>' : ''}</strong>
     </div>
   `).join('') || '<p>Каналов не найдено</p>';
@@ -139,6 +141,7 @@ async function renderAdminPanel() {
   document.getElementById('admin-channels-list').innerHTML = channels.map(c => `
     <div class="card" style="border: 1px solid #eee;">
       <strong>${c.username}</strong> ${c.is_verified ? '✔' : ''} ${c.is_banned ? '(ЗАБАНЕН)' : ''}
+      <br><small>Почта: ${c.contact_email || 'не указана'}</small>
       <div style="display:flex; gap:5px; margin-top:8px;">
         <button class="secondary" onclick="adminToggleField('${c.id}', 'is_approved', ${c.is_approved})">
           ${c.is_approved ? 'Снять одобрение' : 'Одобрить канал'}

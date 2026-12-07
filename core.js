@@ -16,7 +16,7 @@ function loadSupabaseLib(url, fallbackUrl) {
   };
   s.onerror = () => {
     if (fallbackUrl) loadSupabaseLib(fallbackUrl, null);
-    else alert('Ошибка сети: телефон не может загрузить базу данных. Попробуйте включить VPN или Wi-Fi.');
+    else alert('Ошибка сети: не удалось загрузить базу данных.');
   };
   document.head.appendChild(s);
 }

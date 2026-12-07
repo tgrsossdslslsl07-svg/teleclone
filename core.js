@@ -8,7 +8,7 @@ let currentProfile = null;
 let mySubscriptions = [];
 
 const sbScript = document.createElement('script');
-sbScript.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2' + '/dist/umd/supabase.min.js';
+sbScript.src = 'https://' + 'unpkg.com' + '/@supabase/supabase-js@2' + '/dist/umd/supabase.js';
 sbScript.onload = () => {
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   initApp();

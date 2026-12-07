@@ -1,4 +1,3 @@
-// Ваши данные Supabase
 const SB_ID = 'kicngrvittukfmsnqunc';
 const SUPABASE_URL = 'https://' + SB_ID + '.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpY25ncnZpdHR1a2Ztc25xdW5jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTQyNTIsImV4cCI6MjExMTk3MDI1Mn0.I0AcFuzmAXfuwlBu0bjk8DoPc23tBEFL8T9UJuvOrEg';
@@ -7,27 +6,23 @@ let supabaseClient = null;
 let currentUser = null;
 let currentProfile = null;
 
-// Загружаем библиотеку Supabase целиком
+// Загружаем библиотеку Supabase без обрезки ссылки
 const sbScript = document.createElement('script');
 sbScript.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2' + '/dist/umd/supabase.min.js';
 sbScript.onload = () => {
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   initApp();
 };
+sbScript.onerror = () => {
+  alert('Не удалось загрузить Supabase. Попробуйте включить VPN.');
+};
 document.head.appendChild(sbScript);
 
-// 1. Инициализируем клиент Supabase (этой строчки не хватало!)
-
-let currentUser = null;
-let currentProfile = null;
-
-// Превращаем ник в технический email для обхода ограничения Supabase Auth
 function makeTechEmail(username) {
   const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
   return `${clean}@newsapp.local`;
 }
 
-// Инициализация сессии
 async function initApp() {
   const { data: { session } } = await supabaseClient.auth.getSession();
   if (session) {
@@ -52,8 +47,8 @@ async function loadCurrentProfile() {
   currentProfile = data;
 }
 
-// 2. Регистрация и вход по Нику + Паролю
 async function handleAuth(isRegister, username, password, contactEmail, role) {
+  if (!supabaseClient) return alert('База данных ещё загружается, подождите 2 секунды...');
   if (!username || !password) return alert('Введите ник и пароль!');
   
   if (!/^[a-zA-Z0-9_]+$/.test(username.trim())) {
@@ -65,7 +60,6 @@ async function handleAuth(isRegister, username, password, contactEmail, role) {
   if (isRegister) {
     if (!contactEmail) return alert('Укажите вашу почту!');
 
-    // Проверяем, не занят ли ник
     const { data: existing } = await supabaseClient
       .from('profiles')
       .select('username')
@@ -92,7 +86,6 @@ async function handleAuth(isRegister, username, password, contactEmail, role) {
     if (profError) return alert('Ошибка создания профиля: ' + profError.message);
     alert(isApproved ? 'Регистрация успешна!' : 'Заявка на паблик отправлена. Ожидайте одобрения админа.');
   } else {
-    // Вход по нику
     const { error } = await supabaseClient.auth.signInWithPassword({ 
       email: techEmail, 
       password: password 
@@ -107,7 +100,6 @@ async function logout() {
   location.reload();
 }
 
-// Загрузка фото в Storage
 async function uploadFile(file) {
   const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}`;
   const { error } = await supabaseClient.storage.from('media').upload(fileName, file);
@@ -116,7 +108,6 @@ async function uploadFile(file) {
   return data.publicUrl;
 }
 
-// Создание поста (только паблики, до 1000 символов, до 3 фото)
 async function createPost(text, files) {
   if (!text.trim() || text.length > 1000) return alert('Текст должен быть от 1 до 1000 символов');
   if (files.length > 3) return alert('Максимум 3 фотографии!');
@@ -137,7 +128,6 @@ async function createPost(text, files) {
   loadFeed();
 }
 
-// Получение ленты новостей
 async function fetchPosts(query = '') {
   let req = supabaseClient
     .from('posts')
@@ -151,7 +141,6 @@ async function fetchPosts(query = '') {
   return (data || []).filter(p => !p.profiles?.is_banned);
 }
 
-// Поиск каналов
 async function searchChannels(query) {
   if (!query) return [];
   const { data } = await supabaseClient
@@ -163,14 +152,12 @@ async function searchChannels(query) {
   return data || [];
 }
 
-// Обновление профиля
 async function updateProfile(newUsername, avatarFile) {
   if (!/^[a-zA-Z0-9_]+$/.test(newUsername.trim())) {
     return alert('Ник должен содержать только английские буквы, цифры или _');
   }
 
   const updates = { username: newUsername.trim() };
-  
   const newTechEmail = makeTechEmail(newUsername);
   await supabaseClient.auth.updateUser({ email: newTechEmail });
 
@@ -184,7 +171,6 @@ async function updateProfile(newUsername, avatarFile) {
   alert('Профиль обновлен!');
 }
 
-// --- АДМИН ФУНКЦИИ ---
 async function adminGetChannels() {
   const { data } = await supabaseClient.from('profiles').select('*').eq('role', 'channel');
   return data || [];

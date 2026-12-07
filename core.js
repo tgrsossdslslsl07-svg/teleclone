@@ -5,16 +5,13 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 let supabaseClient = null;
 let currentUser = null;
 let currentProfile = null;
+let mySubscriptions = []; // Список ID каналов, на которые подписан пользователь
 
-// Загружаем библиотеку Supabase без обрезки ссылки
 const sbScript = document.createElement('script');
 sbScript.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2' + '/dist/umd/supabase.min.js';
 sbScript.onload = () => {
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   initApp();
-};
-sbScript.onerror = () => {
-  alert('Не удалось загрузить Supabase. Попробуйте включить VPN.');
 };
 document.head.appendChild(sbScript);
 
@@ -28,6 +25,7 @@ async function initApp() {
   if (session) {
     currentUser = session.user;
     await loadCurrentProfile();
+    await loadMySubscriptions();
     if (currentProfile) {
       showApp();
     } else {
@@ -39,46 +37,37 @@ async function initApp() {
 }
 
 async function loadCurrentProfile() {
-  const { data } = await supabaseClient
-    .from('profiles')
-    .select('*')
-    .eq('id', currentUser.id)
-    .single();
+  const { data } = await supabaseClient.from('profiles').select('*').eq('id', currentUser.id).single();
   currentProfile = data;
 }
 
+async function loadMySubscriptions() {
+  const { data } = await supabaseClient.from('subscriptions').select('channel_id').eq('user_id', currentUser.id);
+  mySubscriptions = (data || []).map(s => s.channel_id);
+}
+
 async function handleAuth(isRegister, username, password, contactEmail, role) {
-  if (!supabaseClient) return alert('База данных ещё загружается, подождите 2 секунды...');
+  if (!supabaseClient) return alert('Подождите секунду, база загружается...');
   if (!username || !password) return alert('Введите ник и пароль!');
-  
-  if (!/^[a-zA-Z0-9_]+$/.test(username.trim())) {
-    return alert('Ник должен содержать только английские буквы, цифры или _');
-  }
+  if (!/^[a-zA-Z0-9_]+$/.test(username.trim())) return alert('Ник должен быть на английском!');
 
   const techEmail = makeTechEmail(username);
 
   if (isRegister) {
     if (!contactEmail) return alert('Укажите вашу почту!');
-
-    // Регистрируем через нашу SQL-функцию без лимита почты
     const { data, error } = await supabaseClient.rpc('register_user_no_email', {
       p_username: username.trim(),
       p_password: password,
       p_contact_email: contactEmail.trim(),
       p_role: role
     });
-
     if (error) return alert('Ошибка: ' + error.message);
     if (data?.error) return alert(data.error);
 
-    // Сразу входим в созданный аккаунт
     await supabaseClient.auth.signInWithPassword({ email: techEmail, password: password });
     alert(role === 'user' ? 'Регистрация успешна!' : 'Заявка на паблик отправлена. Ожидайте одобрения админа.');
   } else {
-    const { error } = await supabaseClient.auth.signInWithPassword({ 
-      email: techEmail, 
-      password: password 
-    });
+    const { error } = await supabaseClient.auth.signInWithPassword({ email: techEmail, password: password });
     if (error) return alert('Неверный ник или пароль!');
   }
   await initApp();
@@ -117,17 +106,65 @@ async function createPost(text, files) {
   loadFeed();
 }
 
-async function fetchPosts(query = '') {
+// Получение постов вместе с лайками и комментариями
+async function fetchPosts(options = {}) {
   let req = supabaseClient
     .from('posts')
-    .select('*, profiles(username, avatar_url, is_verified, is_banned)')
+    .select(`
+      *,
+      profiles(id, username, avatar_url, is_verified, is_banned),
+      likes(user_id),
+      comments(id, content, created_at, profiles(username))
+    `)
     .order('created_at', { ascending: false });
 
-  if (query) {
-    req = req.ilike('content', `%${query}%`);
+  if (options.query) req = req.ilike('content', `%${options.query}%`);
+  if (options.channelId) req = req.eq('author_id', options.channelId);
+  if (options.onlySubs) {
+    if (mySubscriptions.length === 0) return [];
+    req = req.in('author_id', mySubscriptions);
   }
+
   const { data } = await req;
   return (data || []).filter(p => !p.profiles?.is_banned);
+}
+
+// Лайк / Дизлайк
+async function toggleLike(postId, isLiked) {
+  if (isLiked) {
+    await supabaseClient.from('likes').delete().eq('user_id', currentUser.id).eq('post_id', postId);
+  } else {
+    await supabaseClient.from('likes').insert([{ user_id: currentUser.id, post_id: postId }]);
+  }
+}
+
+// Добавление комментария
+async function addComment(postId, text) {
+  if (!text.trim()) return;
+  const { error } = await supabaseClient.from('comments').insert([{
+    post_id: postId,
+    author_id: currentUser.id,
+    content: text.trim()
+  }]);
+  if (error) alert('Ошибка комментария: ' + error.message);
+}
+
+// Подписка / Отписка
+async function toggleSubscribe(channelId) {
+  const isSub = mySubscriptions.includes(channelId);
+  if (isSub) {
+    await supabaseClient.from('subscriptions').delete().eq('user_id', currentUser.id).eq('channel_id', channelId);
+  } else {
+    await supabaseClient.from('subscriptions').insert([{ user_id: currentUser.id, channel_id: channelId }]);
+  }
+  await loadMySubscriptions();
+}
+
+// Данные конкретного канала для профиля
+async function getChannelProfile(channelId) {
+  const { data: profile } = await supabaseClient.from('profiles').select('*').eq('id', channelId).single();
+  const { count } = await supabaseClient.from('subscriptions').select('*', { count: 'exact', head: true }).eq('channel_id', channelId);
+  return { profile, subsCount: count || 0 };
 }
 
 async function searchChannels(query) {
@@ -141,17 +178,16 @@ async function searchChannels(query) {
   return data || [];
 }
 
-async function updateProfile(newUsername, avatarFile) {
-  if (!/^[a-zA-Z0-9_]+$/.test(newUsername.trim())) {
-    return alert('Ник должен содержать только английские буквы, цифры или _');
-  }
+async function updateProfile(newUsername, newBio, avatarFile) {
+  if (!/^[a-zA-Z0-9_]+$/.test(newUsername.trim())) return alert('Ник должен быть на английском!');
 
   const updates = { username: newUsername.trim() };
   const newTechEmail = makeTechEmail(newUsername);
   await supabaseClient.auth.updateUser({ email: newTechEmail });
 
-  if (currentProfile.role === 'channel' && avatarFile) {
-    updates.avatar_url = await uploadFile(avatarFile);
+  if (currentProfile.role === 'channel') {
+    updates.bio = newBio.trim();
+    if (avatarFile) updates.avatar_url = await uploadFile(avatarFile);
   }
   
   const { error } = await supabaseClient.from('profiles').update(updates).eq('id', currentUser.id);
@@ -166,15 +202,12 @@ async function adminGetChannels() {
 }
 
 async function adminToggleField(channelId, field, currentValue) {
-  const { error } = await supabaseClient
-    .from('profiles')
-    .update({ [field]: !currentValue })
-    .eq('id', channelId);
-    
-  if (error) {
-    alert('Ошибка админки: ' + error.message);
-  } else {
-    await renderAdminPanel();
-  }
+  const { error } = await supabaseClient.from('profiles').update({ [field]: !currentValue }).eq('id', channelId);
+  if (error) alert('Ошибка админки: ' + error.message);
+  else await renderAdminPanel();
 }
 
+async function deletePost(postId) {
+  await supabaseClient.from('posts').delete().eq('id', postId);
+  loadFeed();
+}

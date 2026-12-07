@@ -7,13 +7,24 @@ let currentUser = null;
 let currentProfile = null;
 let mySubscriptions = [];
 
-const sbScript = document.createElement('script');
-sbScript.src = 'https://' + 'unpkg.com' + '/@supabase/supabase-js@2' + '/dist/umd/supabase.js';
-sbScript.onload = () => {
-  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  initApp();
-};
-document.head.appendChild(sbScript);
+function loadSupabaseLib(url, fallbackUrl) {
+  const s = document.createElement('script');
+  s.src = url;
+  s.onload = () => {
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    initApp();
+  };
+  s.onerror = () => {
+    if (fallbackUrl) loadSupabaseLib(fallbackUrl, null);
+    else alert('Ошибка сети: телефон не может загрузить базу данных. Попробуйте включить VPN или Wi-Fi.');
+  };
+  document.head.appendChild(s);
+}
+
+loadSupabaseLib(
+  'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2' + '/dist/umd/supabase.min.js',
+  'https://' + 'unpkg.com' + '/@supabase/supabase-js@2' + '/dist/umd/supabase.js'
+);
 
 function makeTechEmail(username) {
   const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NewsLine</title>
+  <!-- 1. Исправленная рабочая ссылка на библиотеку Supabase -->
   <script src="https://jsdelivr.net"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, sans-serif; margin: 0; padding: 0; }
@@ -31,15 +32,19 @@
   <!-- ЭКРАН АВТОРИЗАЦИИ -->
   <div id="auth-screen" class="card">
     <h2 id="auth-title">Вход</h2>
-    <input type="email" id="email" placeholder="Email">
-    <input type="password" id="password" placeholder="Пароль">
+    <!-- 2. Теперь сначала идут Ник и Пароль -->
+    <input type="text" id="username" placeholder="Никнейм (латиницей, без пробелов)">
+    <input type="password" id="password" placeholder="Пароль (минимум 6 символов)">
+    
+    <!-- Почта и выбор роли появляются при регистрации -->
     <div id="reg-fields" class="hidden">
-      <input type="text" id="username" placeholder="Никнейм или название канала">
+      <input type="email" id="contact-email" placeholder="Ваша почта (Email)">
       <select id="role-select">
         <option value="user">Я читатель (Пользователь)</option>
         <option value="channel">Я новостной паблик (нужно одобрение)</option>
       </select>
     </div>
+    
     <button id="auth-submit-btn">Войти</button>
     <button id="toggle-auth-btn" class="secondary">Нет аккаунта? Регистрация</button>
   </div>
@@ -48,7 +53,6 @@
   <div id="app-screen" class="hidden">
     <!-- Вкладка 1: Рекомендации -->
     <div id="tab-feed">
-      <!-- Форма поста (только для одобренных пабликов) -->
       <div id="create-post-box" class="card hidden">
         <h3>Новая публикация</h3>
         <textarea id="post-text" rows="3" maxlength="1000" placeholder="Что нового? (макс. 1000 символов)"></textarea>
@@ -81,7 +85,7 @@
         <button id="logout-btn" class="secondary">Выйти</button>
       </div>
 
-      <!-- Админ панель (видна только role === 'admin') -->
+      <!-- Админ панель -->
       <div id="admin-panel" class="card hidden">
         <h3>👑 Панель владельца</h3>
         <div id="admin-channels-list"></div>

@@ -1,167 +1,103 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>TeleClone</title>
-<style>
-  :root { --bg: #0e1621; --side: #17212b; --in: #182533; --out: #2b5278; --acc: #5288c1; --gold: #f5b041; --txt: #f5f5f5; --mut: #7f91a4; --gem: #00d2ff; }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { background: var(--bg); color: var(--txt); height: 100dvh; display: flex; overflow: hidden; }
-  #auth { position: fixed; inset: 0; background: var(--bg); z-index: 99; display: flex; align-items: center; justify-content: center; padding: 15px; }
-  .box { background: var(--side); padding: 26px; border-radius: 16px; width: 100%; max-width: 350px; text-align: center; box-shadow: 0 10px 30px #0008; }
-  .tabs { display: flex; gap: 8px; margin: 15px 0; }
-  .tab { flex: 1; padding: 9px; background: var(--bg); border: none; color: var(--mut); border-radius: 8px; cursor: pointer; font-weight: 600; }
-  .tab.act { background: var(--acc); color: #fff; }
-  .box input { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 10px; border: 1px solid #2b3a4a; background: var(--bg); color: #fff; outline: none; font-size: 16px; }
-  .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; background: var(--acc); color: #fff; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 15px; }
-  .btn:hover { filter: brightness(1.1); }
-  .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-  .err { color: #ff6b6b; font-size: 13px; margin-bottom: 10px; min-height: 18px; }
-  .side { width: 330px; background: var(--side); border-right: 1px solid #101921; display: flex; flex-direction: column; flex-shrink: 0; }
-  .s-head { padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #101921; gap: 6px; }
-  .nav-bar { display: flex; gap: 6px; padding: 8px 14px; border-bottom: 1px solid #101921; }
-  .nav-btn { flex: 1; padding: 8px 4px; border-radius: 8px; border: none; background: #202b36; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.2s; }
-  .nav-btn:hover { background: var(--acc); }
-  .f-btn { background: linear-gradient(135deg, #f1c40f, #d35400); border: none; color: #111; font-weight: 700; padding: 6px 9px; border-radius: 8px; cursor: pointer; font-size: 12px; }
-  .search-box { padding: 10px 14px; border-bottom: 1px solid #101921; }
-  .search-box input { width: 100%; padding: 9px 14px; border-radius: 20px; border: none; background: var(--bg); color: #fff; outline: none; font-size: 14px; }
-  .c-list { flex: 1; overflow-y: auto; }
-  .c-item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; transition: 0.15s; border-bottom: 1px solid #10192155; }
-  .c-item:hover { background: #202b36; }
-  .c-item.act { background: var(--out); }
-  .av { width: 42px; height: 42px; border-radius: 50%; background: var(--acc); display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0; overflow: hidden; }
-  .av.gold { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #111; }
-  .av.grp { background: linear-gradient(135deg, #2ecc71, #16a085); color: #fff; }
-  .chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  .c-head { padding: 10px 14px; background: var(--side); border-bottom: 1px solid #101921; display: flex; align-items: center; gap: 10px; }
-  .back-btn { display: none; background: #202b36; border: none; color: #fff; font-size: 18px; font-weight: bold; cursor: pointer; padding: 6px 12px; border-radius: 10px; }
-  .msgs { flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-  .msg { max-width: 78%; padding: 10px 14px; border-radius: 14px; font-size: 15px; animation: pop 0.2s ease-out; word-wrap: break-word; }
-  .msg.in { background: var(--in); align-self: flex-start; border-bottom-left-radius: 4px; }
-  .msg.out { background: var(--out); align-self: flex-end; border-bottom-right-radius: 4px; }
-  .msg audio { height: 34px; max-width: 210px; margin-top: 4px; border-radius: 20px; }
-  .m-snd { font-size: 12px; font-weight: 700; margin-bottom: 3px; color: #70b5f9; }
-  .m-time { font-size: 11px; opacity: 0.5; text-align: right; margin-top: 4px; }
-  .gift { background: linear-gradient(135deg, #2b5278, #3b4a6b); border: 1px solid #7f91a455; border-radius: 16px; padding: 14px; text-align: center; min-width: 170px; }
-  .gift.r-rare { background: linear-gradient(135deg, #1b4f72, #2874a6); border-color: #3498db; }
-  .gift.r-epic { background: linear-gradient(135deg, #4a235a, #7d3c98); border-color: #af7ac5; }
-  .gift.r-legend { background: linear-gradient(135deg, #7d5a00, #b8860b); border-color: #f1c40f; box-shadow: 0 0 15px #f1c40f44; }
-  .gift.r-mythic { background: linear-gradient(135deg, #641e16, #b03a2e, #8e44ad); border-color: #ff4757; box-shadow: 0 0 18px #ff475766; }
-    .gift.r-impossible, .g-opt.r-impossible { background: linear-gradient(145deg, #050505, #141418, #000000); border: 1px solid #ffffff55; box-shadow: 0 0 20px #000000, inset 0 0 12px #ffffff22; color: #fff; }
-  .limit-tag { font-size: 10px; color: #f5b041; font-weight: 700; margin-top: 3px; }
-  .rar-tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 8px; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
-  .g-ico { font-size: 46px; display: inline-block; animation: bounce 1.5s infinite; }
-  .in-area { padding: 10px 12px; background: var(--side); display: flex; gap: 6px; align-items: center; }
-  .in-area input[type="text"] { flex: 1; background: var(--bg); border: none; padding: 11px 14px; border-radius: 20px; color: #fff; outline: none; font-size: 15px; min-width: 0; }
-  .ico { background: none; border: none; font-size: 21px; cursor: pointer; color: var(--mut); transition: 0.2s; padding: 4px; flex-shrink: 0; }
-  .ico:hover { color: #fff; }
-  .rec-act { color: #ff4757 !important; animation: pulse 1s infinite; }
-  .modal { position: fixed; inset: 0; background: #000b; z-index: 50; display: none; align-items: center; justify-content: center; padding: 12px; }
-    .m-box { background: var(--side); width: 460px; max-width: 100%; border-radius: 16px; padding: 18px; max-height: 85dvh; overflow-y: auto; overflow-x: hidden; }
-  .m-top { display: flex; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid #2b3a4a; padding-bottom: 10px; align-items: center; }
-  .m-box input[type="text"], .m-box input[type="number"], .m-box select { width: 100%; padding: 9px; margin: 6px 0 12px; border-radius: 8px; border: 1px solid #2b3a4a; background: var(--bg); color: #fff; outline: none; font-size: 15px; }
-  .g-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .g-opt { background: var(--bg); padding: 10px 6px; border-radius: 12px; text-align: center; cursor: pointer; border: 1px solid transparent; font-size: 12px; }
-  .g-opt:hover { border-color: var(--acc); }
-  .price-tag { display: inline-block; margin-top: 5px; background: #182533; color: var(--gem); padding: 2px 8px; border-radius: 10px; font-weight: 700; font-size: 11px; }
-  .u-row { background: var(--bg); padding: 10px; border-radius: 10px; margin-bottom: 8px; }
-  .chk-row { display: flex; align-items: center; gap: 10px; padding: 8px; background: var(--bg); border-radius: 8px; margin-bottom: 6px; cursor: pointer; }
-  .b-btns button { background: #202b36; border: 1px solid #2b3a4a; color: #fff; padding: 4px 7px; border-radius: 6px; cursor: pointer; margin: 4px 2px 0 0; }
-  .b-btns button.sel { background: var(--acc); border-color: #fff; }
-  .sm-btn { background: var(--acc); color: #fff; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
-  .tg-prof { background: #14191f; border-radius: 16px; overflow: hidden; margin: -18px; }
-  .tg-p-top { background: linear-gradient(180deg, #1f2933 0%, #14191f 100%); padding: 14px 16px 18px; text-align: center; position: relative; }
-  .tg-p-back { position: absolute; left: 12px; top: 12px; background: none; border: none; color: #70b5f9; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px; }
-  .tg-p-name { font-size: 20px; font-weight: 700; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 5px; }
-  .tg-p-sub { font-size: 13px; color: var(--mut); margin-top: 3px; }
-  .tg-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 14px 14px; }
-  .tg-act-btn { background: #202832; border: none; border-radius: 12px; padding: 10px 4px; color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; transition: 0.15s; }
-  .tg-act-btn:hover { background: #2a3542; }
-  .tg-act-ico { font-size: 18px; }
-  .tg-card { background: #1c232b; margin: 0 14px 14px; border-radius: 14px; overflow: hidden; }
-  .tg-row { padding: 11px 14px; border-bottom: 1px solid #262f3a; text-align: left; }
-  .tg-row:last-child { border-bottom: none; }
-  .tg-lbl { font-size: 12px; color: var(--mut); margin-bottom: 3px; }
-  .tg-val { font-size: 14px; color: #fff; word-break: break-word; }
-  .tg-danger { color: #ff5e57; font-weight: 600; cursor: pointer; }
-  #toast-box { position: fixed; top: 14px; right: 14px; z-index: 999; display: flex; flex-direction: column; gap: 8px; max-width: 340px; width: calc(100% - 28px); pointer-events: none; }
-  .toast { pointer-events: auto; background: #1e2c3a; border: 1px solid #5288c166; border-left: 4px solid var(--acc); border-radius: 12px; padding: 11px 14px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px #000a; cursor: pointer; animation: slideIn 0.25s ease-out; transition: 0.2s; }
-  .toast:hover { background: #253647; transform: translateY(-2px); }
-  .toast-body { flex: 1; min-width: 0; }
-  .toast-title { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .toast-text { font-size: 13px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  body.is-mobile .side { width: 100%; border-right: none; }
-  body.is-mobile .chat { display: none; width: 100%; }
-  body.is-mobile.mob-chat .side { display: none; }
-  body.is-mobile.mob-chat .chat { display: flex; }
-  body.is-mobile .back-btn { display: inline-block; }
-  @keyframes slideIn { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
-  @keyframes pop { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-  @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NewsLine</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; margin: 0; padding: 0; }
+    body { background: #f0f2f5; color: #1c1e21; padding-bottom: 70px; }
+    .container { max-width: 600px; margin: 0 auto; padding: 15px; }
+    .hidden { display: none !important; }
+    .card { background: #fff; border-radius: 12px; padding: 15px; margin-bottom: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    input, textarea, select, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #ddd; }
+    button { background: #0084ff; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    button.danger { background: #e41e3f; }
+    button.secondary { background: #e4e6eb; color: #050505; }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; display: flex; border-top: 1px solid #ddd; height: 60px; }
+    .nav-btn { flex: 1; background: none; color: #65676b; border-radius: 0; margin: 0; }
+    .nav-btn.active { color: #0084ff; border-top: 2px solid #0084ff; }
+    .post-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #ccc; }
+    .badge { color: #0084ff; font-weight: bold; }
+    .post-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 5px; margin-top: 10px; }
+    .post-images img { width: 100%; border-radius: 8px; max-height: 250px; object-fit: cover; }
+  </style>
 </head>
 <body>
 
-<div id="auth">
-  <div class="box">
-    <h2>TeleClone 🚀</h2>
-    <div id="dev-badge" style="font-size:12px;color:var(--mut);margin-top:4px"></div>
-    <div class="tabs">
-      <button class="tab act" id="t-in" onclick="setMode('in')">Вход</button>
-      <button class="tab" id="t-reg" onclick="setMode('reg')">Регистрация</button>
+<div class="container">
+  <!-- ЭКРАН АВТОРИЗАЦИИ -->
+  <div id="auth-screen" class="card">
+    <h2 id="auth-title">Вход</h2>
+    <input type="email" id="email" placeholder="Email">
+    <input type="password" id="password" placeholder="Пароль">
+    <div id="reg-fields" class="hidden">
+      <input type="text" id="username" placeholder="Никнейм или название канала">
+      <select id="role-select">
+        <option value="user">Я читатель (Пользователь)</option>
+        <option value="channel">Я новостной паблик (нужно одобрение)</option>
+      </select>
     </div>
-    <input id="l-in" placeholder="Логин..." maxlength="20">
-    <input id="p-in" type="password" placeholder="Пароль..." onkeypress="if(event.key==='Enter')submitAuth()">
-    <div class="err" id="err"></div>
-    <button class="btn" id="a-btn" onclick="submitAuth()">Войти</button>
+    <button id="auth-submit-btn">Войти</button>
+    <button id="toggle-auth-btn" class="secondary">Нет аккаунта? Регистрация</button>
   </div>
-</div>
 
-<div class="side">
-  <div class="s-head">
-    <div id="me" style="display:flex;align-items:center;gap:8px;overflow:hidden;cursor:pointer" onclick="openProfile()"></div>
-    <div style="display:flex;gap:4px;align-items:center">
-      <button id="f-btn" class="f-btn" style="display:none" onclick="openAdmin()">⚜️ Админ</button>
-      <button class="ico" onclick="logout()">🚪</button>
+  <!-- ОСНОВНОЕ ПРИЛОЖЕНИЕ -->
+  <div id="app-screen" class="hidden">
+    <!-- Вкладка 1: Рекомендации -->
+    <div id="tab-feed">
+      <!-- Форма поста (только для одобренных пабликов) -->
+      <div id="create-post-box" class="card hidden">
+        <h3>Новая публикация</h3>
+        <textarea id="post-text" rows="3" maxlength="1000" placeholder="Что нового? (макс. 1000 символов)"></textarea>
+        <small id="char-count">0 / 1000</small>
+        <input type="file" id="post-images" accept="image/*" multiple>
+        <button id="publish-btn">Опубликовать</button>
+      </div>
+      <div id="feed-list"></div>
     </div>
-  </div>
-  <div class="nav-bar">
-    <button class="nav-btn" onclick="openCreateGroup()">👥 Группа</button>
-    <button class="nav-btn" onclick="openMarket()">🏪 Рынок</button>
-    <button class="nav-btn" onclick="openInv()">🎒 Инвентарь</button>
-  </div>
-  <div class="search-box">
-    <input id="search-in" placeholder="🔍 Поиск по @юзернейму..." oninput="render()">
-  </div>
-  <div class="c-list" id="c-list"></div>
-</div>
 
-<div class="chat">
-  <div class="c-head">
-    <button class="back-btn" onclick="closeMobileChat()">←</button>
-    <div id="c-head-bar" onclick="openUserProfile()" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer">
-      <div class="av" id="h-av">🌍</div>
-      <div style="overflow:hidden">
-        <div id="h-name" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Общий чат</div>
-        <div id="h-sub" style="font-size:12px;color:var(--mut)">в сети</div>
+    <!-- Вкладка 2: Поиск -->
+    <div id="tab-search" class="hidden">
+      <div class="card">
+        <input type="text" id="search-input" placeholder="Поиск по новостям или каналам...">
+      </div>
+      <div id="search-results"></div>
+    </div>
+
+    <!-- Вкладка 3: Профиль и Админка -->
+    <div id="tab-profile" class="hidden">
+      <div class="card">
+        <h3>Ваш профиль</h3>
+        <p id="profile-role-badge"></p>
+        <input type="text" id="edit-username" placeholder="Новый ник">
+        <div id="channel-avatar-upload" class="hidden">
+          <label>Аватарка канала:</label>
+          <input type="file" id="avatar-input" accept="image/*">
+        </div>
+        <button id="save-profile-btn">Сохранить изменения</button>
+        <button id="logout-btn" class="secondary">Выйти</button>
+      </div>
+
+      <!-- Админ панель (видна только role === 'admin') -->
+      <div id="admin-panel" class="card hidden">
+        <h3>👑 Панель владельца</h3>
+        <div id="admin-channels-list"></div>
       </div>
     </div>
   </div>
-  <div class="msgs" id="msgs"></div>
-  <div class="in-area">
-    <button class="ico" onclick="openGifts()">🎁</button>
-    <input type="text" id="m-in" placeholder="Написать сообщение..." oninput="onType()" onkeypress="if(event.key==='Enter')sendMsg()">
-    <button class="ico" id="mic-btn" onclick="toggleVoice()">🎤</button>
-    <button class="ico" style="color:var(--acc)" onclick="sendMsg()">➤</button>
-  </div>
 </div>
 
-<div class="modal" id="modal"><div class="m-box" id="m-content"></div></div>
-<div id="toast-box"></div>
+<!-- Нижняя навигация -->
+<nav id="bottom-nav" class="bottom-nav hidden">
+  <button class="nav-btn active" data-tab="feed">Рекомендации</button>
+  <button class="nav-btn" data-tab="search">Поиск</button>
+  <button class="nav-btn" data-tab="profile">Профиль</button>
+</nav>
 
-<script src="core.js?v=46"></script>
-<script src="ui.js?v=46"></script>
+<script src="core.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>

@@ -112,9 +112,9 @@ async function fetchPosts(options = {}) {
     .from('posts')
     .select(`
       *,
-      profiles(id, username, avatar_url, is_verified, is_banned),
-      likes(user_id),
-      comments(id, content, created_at, profiles(username))
+      profiles:author_id (id, username, avatar_url, is_verified, is_banned),
+      likes (user_id),
+      comments (id, content, created_at, author_id, profiles:author_id (username))
     `)
     .order('created_at', { ascending: false });
 
@@ -125,7 +125,12 @@ async function fetchPosts(options = {}) {
     req = req.in('author_id', mySubscriptions);
   }
 
-  const { data } = await req;
+  const { data, error } = await req;
+  if (error) {
+    console.error('Ошибка загрузки постов:', error);
+    alert('Ошибка загрузки ленты: ' + error.message);
+    return [];
+  }
   return (data || []).filter(p => !p.profiles?.is_banned);
 }
 

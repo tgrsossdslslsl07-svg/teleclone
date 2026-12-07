@@ -1,11 +1,19 @@
-// ВСТАВЬТЕ СВОИ ДАННЫЕ ИЗ SUPABASE (Settings -> API)
+// Ваши данные Supabase
 const SB_ID = 'kicngrvittukfmsnqunc';
 const SUPABASE_URL = 'https://' + SB_ID + '.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpY25ncnZpdHR1a2Ztc25xdW5jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTQyNTIsImV4cCI6MjExMTk3MDI1Mn0.I0AcFuzmAXfuwlBu0bjk8DoPc23tBEFL8T9UJuvOrEg';
-const DB_ENDPOINT = SUPABASE_URL + '/rest/v1/app_state?id=eq.1';
+
+// 1. Инициализируем клиент Supabase (этой строчки не хватало!)
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let currentUser = null;
 let currentProfile = null;
+
+// Превращаем ник в технический email для обхода ограничения Supabase Auth
+function makeTechEmail(username) {
+  const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  return `${clean}@newsapp.local`;
+}
 
 // Инициализация сессии
 async function initApp() {
@@ -13,7 +21,11 @@ async function initApp() {
   if (session) {
     currentUser = session.user;
     await loadCurrentProfile();
-    showApp();
+    if (currentProfile) {
+      showApp();
+    } else {
+      showAuth();
+    }
   } else {
     showAuth();
   }
@@ -28,25 +40,52 @@ async function loadCurrentProfile() {
   currentProfile = data;
 }
 
-// Регистрация и вход
-async function handleAuth(isRegister, email, password, username, role) {
-  if (isRegister) {
-    const { data, error } = await supabaseClient.auth.signUp({ email, password });
-    if (error) return alert(error.message);
+// 2. Регистрация и вход по Нику + Паролю
+async function handleAuth(isRegister, username, password, contactEmail, role) {
+  if (!username || !password) return alert('Введите ник и пароль!');
+  
+  if (!/^[a-zA-Z0-9_]+$/.test(username.trim())) {
+    return alert('Ник должен содержать только английские буквы, цифры или _');
+  }
 
-    // Если регистрируется паблик, ставим is_approved = false
+  const techEmail = makeTechEmail(username);
+
+  if (isRegister) {
+    if (!contactEmail) return alert('Укажите вашу почту!');
+
+    // Проверяем, не занят ли ник
+    const { data: existing } = await supabaseClient
+      .from('profiles')
+      .select('username')
+      .ilike('username', username.trim())
+      .maybeSingle();
+      
+    if (existing) return alert('Этот ник уже занят!');
+
+    const { data, error } = await supabaseClient.auth.signUp({ 
+      email: techEmail, 
+      password: password 
+    });
+    if (error) return alert('Ошибка регистрации: ' + error.message);
+
     const isApproved = role === 'user';
     const { error: profError } = await supabaseClient.from('profiles').insert([{
       id: data.user.id,
-      username: username,
+      username: username.trim(),
+      contact_email: contactEmail.trim(),
       role: role,
       is_approved: isApproved
     }]);
-    if (profError) return alert(profError.message);
-    alert(isApproved ? 'Регистрация успешна!' : 'Заявка на создание паблика отправлена. Ожидайте одобрения админа.');
+
+    if (profError) return alert('Ошибка создания профиля: ' + profError.message);
+    alert(isApproved ? 'Регистрация успешна!' : 'Заявка на паблик отправлена. Ожидайте одобрения админа.');
   } else {
-    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-    if (error) return alert(error.message);
+    // Вход по нику
+    const { error } = await supabaseClient.auth.signInWithPassword({ 
+      email: techEmail, 
+      password: password 
+    });
+    if (error) return alert('Неверный ник или пароль!');
   }
   await initApp();
 }
@@ -97,7 +136,6 @@ async function fetchPosts(query = '') {
     req = req.ilike('content', `%${query}%`);
   }
   const { data } = await req;
-  // Скрываем посты забаненных каналов
   return (data || []).filter(p => !p.profiles?.is_banned);
 }
 
@@ -115,12 +153,21 @@ async function searchChannels(query) {
 
 // Обновление профиля
 async function updateProfile(newUsername, avatarFile) {
-  const updates = { username: newUsername };
+  if (!/^[a-zA-Z0-9_]+$/.test(newUsername.trim())) {
+    return alert('Ник должен содержать только английские буквы, цифры или _');
+  }
+
+  const updates = { username: newUsername.trim() };
+  
+  const newTechEmail = makeTechEmail(newUsername);
+  await supabaseClient.auth.updateUser({ email: newTechEmail });
+
   if (currentProfile.role === 'channel' && avatarFile) {
     updates.avatar_url = await uploadFile(avatarFile);
   }
+  
   const { error } = await supabaseClient.from('profiles').update(updates).eq('id', currentUser.id);
-  if (error) return alert(error.message);
+  if (error) return alert('Ошибка: ' + error.message);
   await loadCurrentProfile();
   alert('Профиль обновлен!');
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>NewsLine</title>
+  <title>Pulse</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -18,7 +18,7 @@
       --header-bg: rgba(15, 23, 42, 0.88);
     }
 
-    body.light-theme {
+    body.light-mode {
       --bg: #f1f5f9;
       --card: #ffffff;
       --text: #0f172a;
@@ -27,25 +27,74 @@
       --header-bg: rgba(255, 255, 255, 0.88);
     }
 
+    body.theme-newyear {
+      --bg: #071326;
+      --card: #0f2342;
+      --text: #f0f9ff;
+      --text-muted: #7dd3fc;
+      --primary: #38bdf8;
+      --primary-hover: #0284c7;
+      --border: #1e3a6e;
+      --header-bg: rgba(7, 19, 38, 0.9);
+    }
+    body.theme-newyear.light-mode {
+      --bg: #e0f2fe;
+      --card: #ffffff;
+      --text: #0c4a6e;
+      --text-muted: #0284c7;
+      --primary: #0284c7;
+      --border: #bae6fd;
+      --header-bg: rgba(224, 242, 254, 0.9);
+    }
+
+    body.theme-autumn {
+      --bg: #1c120c;
+      --card: #2c1d14;
+      --text: #fef3c7;
+      --text-muted: #d97706;
+      --primary: #f59e0b;
+      --primary-hover: #d97706;
+      --border: #452c1e;
+      --header-bg: rgba(28, 18, 12, 0.9);
+    }
+    body.theme-autumn.light-mode {
+      --bg: #fef3c7;
+      --card: #fffbeb;
+      --text: #451a03;
+      --text-muted: #b45309;
+      --primary: #d97706;
+      --border: #fde68a;
+      --header-bg: rgba(254, 243, 199, 0.9);
+    }
+
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 0; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 80px; line-height: 1.5; transition: background 0.2s, color 0.2s; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 80px; line-height: 1.5; transition: background 0.3s, color 0.3s; overflow-x: hidden; }
     
+    #weather-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+
     .header-bar {
-      position: sticky; top: 0; z-index: 10;
+      position: sticky; top: 0; z-index: 15;
       background: var(--header-bg); backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;
-      font-weight: 800; font-size: 18px;
+      padding: 12px 18px; display: flex; justify-content: space-between; align-items: center;
     }
-    .header-bar span { color: var(--primary); }
 
-    .container { max-width: 580px; margin: 0 auto; padding: 16px; }
+    .brand-logo { position: relative; display: inline-flex; align-items: center; font-weight: 900; font-size: 22px; letter-spacing: 0.5px; }
+    .brand-logo span { color: var(--primary); }
+    
+    .snow-cap { display: none; position: absolute; top: -5px; left: -3px; width: 72px; height: 14px; pointer-events: none; }
+    body.theme-newyear .snow-cap { display: block; }
+
+    .autumn-tree { display: none; width: 24px; height: 24px; margin-left: 6px; transform: translateY(-2px); }
+    body.theme-autumn .autumn-tree { display: inline-block; }
+
+    .container { max-width: 580px; margin: 0 auto; padding: 16px; position: relative; z-index: 2; }
     .hidden { display: none !important; }
 
     .card {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 16px; padding: 18px; margin-bottom: 16px;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
     }
 
     h2, h3, h4 { margin-bottom: 10px; font-weight: 700; }
@@ -81,7 +130,6 @@
     .nav-btn { flex: 1; background: none; color: var(--text-muted); border-radius: 0; margin: 0; font-size: 13px; }
     .nav-btn.active { color: var(--primary); font-weight: 700; }
 
-    /* Посты, аватарки и выровненная галочка */
     .post-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; cursor: pointer; }
     .avatar {
       width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
@@ -108,13 +156,11 @@
     .comment-form input { margin-top: 0; padding: 8px 12px; font-size: 13px; }
     .comment-form button { margin-top: 0; width: auto; padding: 8px 14px; }
 
-    /* Сетка статистики профиля */
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; text-align: center; }
     .stat-box { background: var(--bg); padding: 10px; border-radius: 12px; border: 1px solid var(--border); }
     .stat-num { font-size: 18px; font-weight: 800; color: var(--primary); }
     .stat-label { font-size: 12px; color: var(--text-muted); }
 
-    /* Модальное окно профиля */
     .modal-overlay {
       position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.75);
       display: flex; align-items: flex-end; justify-content: center;
@@ -136,13 +182,25 @@
 </head>
 <body>
 
+<canvas id="weather-canvas"></canvas>
+
 <div class="header-bar">
-  <div>News<span>Line</span></div>
-  <button id="theme-toggle-btn" style="width:auto; margin:0; padding:6px 12px; font-size:13px;" class="secondary">🌓 Тема</button>
+  <div class="brand-logo">
+    <svg class="snow-cap" viewBox="0 0 80 18" fill="none">
+      <path d="M2 12C2 6 12 2 25 2C38 2 45 5 55 3C65 1 76 5 76 11C76 15 71 15 68 12C65 9 61 15 57 12C53 9 48 16 43 12C38 8 32 15 27 12C22 9 16 15 11 12C6 9 2 16 2 12Z" fill="#ffffff"/>
+    </svg>
+    Pul<span>se</span>
+    <svg class="autumn-tree" viewBox="0 0 24 24" fill="none">
+      <path d="M12 21V13M12 16L9 14M12 15L15 13" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="12" cy="8" r="5" fill="#f59e0b"/>
+      <circle cx="8" cy="11" r="3.5" fill="#ea580c"/>
+      <circle cx="16" cy="11" r="3.5" fill="#d97706"/>
+    </svg>
+  </div>
+  <button id="mode-toggle-btn" style="width:auto; margin:0; padding:6px 12px; font-size:13px;" class="secondary">☀️ Светлая</button>
 </div>
 
 <div class="container">
-  <!-- ЭКРАН АВТОРИЗАЦИИ -->
   <div id="auth-screen" class="card" style="margin-top: 20px;">
     <h2 id="auth-title" style="text-align: center;">Вход в аккаунт</h2>
     <input type="text" id="username" placeholder="Никнейм (английскими буквами)">
@@ -158,9 +216,7 @@
     <button id="toggle-auth-btn" class="secondary">Нет аккаунта? Регистрация</button>
   </div>
 
-  <!-- ОСНОВНОЕ ПРИЛОЖЕНИЕ -->
   <div id="app-screen" class="hidden">
-    <!-- Вкладка 1: Лента -->
     <div id="tab-feed">
       <div class="feed-tabs">
         <button id="filter-all-btn" class="feed-tab-btn active">🔥 Рекомендации</button>
@@ -180,7 +236,6 @@
       <div id="feed-list"></div>
     </div>
 
-    <!-- Вкладка 2: Поиск -->
     <div id="tab-search" class="hidden">
       <div class="card">
         <input type="text" id="search-input" placeholder="🔍 Поиск по новостям или каналам...">
@@ -188,12 +243,9 @@
       <div id="search-results"></div>
     </div>
 
-    <!-- Вкладка 3: Профиль -->
     <div id="tab-profile" class="hidden">
-      <!-- Динамическая карточка статистики / подписок текущего пользователя -->
       <div id="my-profile-overview" class="card"></div>
 
-      <!-- Настройки профиля -->
       <div class="card">
         <h3>⚙️ Настройки аккаунта</h3>
         <label style="font-size:13px; color:var(--text-muted);">Никнейм:</label>
@@ -210,7 +262,6 @@
         <button id="logout-btn" class="secondary">Выйти из аккаунта</button>
       </div>
 
-      <!-- Админ панель -->
       <div id="admin-panel" class="card hidden">
         <h3>👑 Панель владельца</h3>
         <div id="admin-channels-list"></div>
@@ -219,7 +270,6 @@
   </div>
 </div>
 
-<!-- МОДАЛЬНОЕ ОКНО ПРОФИЛЯ -->
 <div id="channel-modal" class="modal-overlay hidden">
   <div class="modal-sheet">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
@@ -236,7 +286,7 @@
   <button class="nav-btn" data-tab="profile">👤 Профиль</button>
 </nav>
 
-<script src="core.js?v=7"></script>
-<script src="ui.js?v=7"></script>
+<script src="core.js?v=10"></script>
+<script src="ui.js?v=10"></script>
 </body>
 </html>

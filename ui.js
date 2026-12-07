@@ -1,7 +1,6 @@
 let isRegisterMode = false;
 let onlySubsFeed = false;
 
-// SVG-галочка (волнистый голубой контур с градиентом)
 const VERIFIED_BADGE_SVG = `
 <svg class="verified-icon" viewBox="0 0 24 24" fill="none" xmlns="http://w3.org">
   <defs>
@@ -14,7 +13,6 @@ const VERIFIED_BADGE_SVG = `
   <path d="M8.5 12.5L11 15L15.8 9.8" stroke="url(#vGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
-// --- СОХРАНЕНИЕ ТЕМЫ ---
 function applySavedTheme() {
   const saved = localStorage.getItem('newsline_theme');
   if (saved === 'light') document.body.classList.add('light-theme');
@@ -27,7 +25,6 @@ document.getElementById('theme-toggle-btn').onclick = () => {
   localStorage.setItem('newsline_theme', isLight ? 'light' : 'dark');
 };
 
-// --- АВТОРИЗАЦИЯ ---
 document.getElementById('toggle-auth-btn').onclick = () => {
   isRegisterMode = !isRegisterMode;
   document.getElementById('auth-title').innerText = isRegisterMode ? 'Регистрация' : 'Вход в аккаунт';
@@ -77,7 +74,6 @@ function showApp() {
   loadFeed();
 }
 
-// --- НАВИГАЦИЯ ---
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -104,7 +100,6 @@ document.getElementById('filter-subs-btn').onclick = () => {
   loadFeed();
 };
 
-// --- ПОСТЫ, ЛАЙКИ, КОММЕНТАРИИ ---
 document.getElementById('post-text').oninput = (e) => {
   document.getElementById('char-count').innerText = `${e.target.value.length} / 1000`;
 };
@@ -190,7 +185,6 @@ async function handleSendComment(postId) {
   document.getElementById(`comments-${postId}`)?.classList.remove('hidden');
 }
 
-// --- ПРОФИЛЬ КАНАЛА ПО КЛИКУ ---
 async function openChannelModal(channelId) {
   if (!channelId) return;
   const modal = document.getElementById('channel-modal');

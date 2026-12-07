@@ -3,8 +3,20 @@ const SB_ID = 'kicngrvittukfmsnqunc';
 const SUPABASE_URL = 'https://' + SB_ID + '.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpY25ncnZpdHR1a2Ztc25xdW5jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTQyNTIsImV4cCI6MjExMTk3MDI1Mn0.I0AcFuzmAXfuwlBu0bjk8DoPc23tBEFL8T9UJuvOrEg';
 
+let supabaseClient = null;
+let currentUser = null;
+let currentProfile = null;
+
+// Загружаем библиотеку Supabase целиком
+const sbScript = document.createElement('script');
+sbScript.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2' + '/dist/umd/supabase.min.js';
+sbScript.onload = () => {
+  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  initApp();
+};
+document.head.appendChild(sbScript);
+
 // 1. Инициализируем клиент Supabase (этой строчки не хватало!)
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let currentUser = null;
 let currentProfile = null;

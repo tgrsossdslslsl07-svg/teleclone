@@ -1,7 +1,7 @@
 let isRegisterMode = false;
 let onlySubsFeed = false;
 
-// SVG-галочка (волнистый голубой контур с градиентом как на скриншоте)
+// SVG-галочка (волнистый голубой контур с градиентом)
 const VERIFIED_BADGE_SVG = `
 <svg class="verified-icon" viewBox="0 0 24 24" fill="none" xmlns="http://w3.org">
   <defs>
@@ -224,64 +224,82 @@ async function openChannelModal(channelId) {
       openChannelModal(channelId);
     };
   }
-
-renderPosts(posts, document.getElementById('modal-channel-posts'));
+  renderPosts(posts, document.getElementById('modal-channel-posts'));
 }
+
 document.getElementById('close-modal-btn').onclick = () => {
-document.getElementById('channel-modal').classList.add('hidden');
+  document.getElementById('channel-modal').classList.add('hidden');
 };
+
 // --- ПОИСК ---
 document.getElementById('search-input').oninput = async (e) => {
-const q = e.target.value.trim();
-const resDiv = document.getElementById('search-results');
-if (!q) return resDiv.innerHTML = '';
-const channels = await searchChannels(q);
-const posts = await fetchPosts({ query: q });
-let html = 'Каналы:';
-html += channels.map(c => <div class="card post-header" onclick="openChannelModal('${c.id}')"> <img class="avatar" src="${c.avatar_url || ''}"> <strong>${c.username} ${c.is_verified ? VERIFIED_BADGE_SVG : ''}</strong> </div>).join('') || 'Каналов не найдено';
-html += 'Новости:';
-resDiv.innerHTML = html;
-renderPosts(posts, document.getElementById('search-posts-container'));
+  const q = e.target.value.trim();
+  const resDiv = document.getElementById('search-results');
+  if (!q) return resDiv.innerHTML = '';
+
+  const channels = await searchChannels(q);
+  const posts = await fetchPosts({ query: q });
+
+  let html = '<h4 style="margin:10px 0;">Каналы:</h4>';
+  html += channels.map(c => `
+    <div class="card post-header" onclick="openChannelModal('${c.id}')">
+      <img class="avatar" src="${c.avatar_url || ''}">
+      <strong>${c.username} ${c.is_verified ? VERIFIED_BADGE_SVG : ''}</strong>
+    </div>
+  `).join('') || '<p style="color:var(--text-muted)">Каналов не найдено</p>';
+
+  html += '<h4 style="margin:14px 0 10px;">Новости:</h4><div id="search-posts-container"></div>';
+  resDiv.innerHTML = html;
+  renderPosts(posts, document.getElementById('search-posts-container'));
 };
+
 // --- СОХРАНЕНИЕ ПРОФИЛЯ ---
 document.getElementById('save-profile-btn').onclick = () => {
-const newName = document.getElementById('edit-username').value;
-const newBio = document.getElementById('edit-bio').value;
-const avatarFile = document.getElementById('avatar-input').files[0];
-updateProfile(newName, newBio, avatarFile);
+  const newName = document.getElementById('edit-username').value;
+  const newBio = document.getElementById('edit-bio').value;
+  const avatarFile = document.getElementById('avatar-input').files[0];
+  updateProfile(newName, newBio, avatarFile);
 };
+
 document.getElementById('logout-btn').onclick = logout;
+
 // --- АДМИН-ПАНЕЛЬ ---
 async function renderAdminPanel() {
-const channels = await adminGetChannels();
-const container = document.getElementById('admin-channels-list');
-if (!channels.length) {
-container.innerHTML = 'Пока нет ни одного паблика.';
-return;
-}
-container.innerHTML = channels.map(c => `
+  const channels = await adminGetChannels();
+  const container = document.getElementById('admin-channels-list');
+  
+  if (!channels.length) {
+    container.innerHTML = '<p style="color:var(--text-muted); margin-top:10px;">Пока нет ни одного паблика.</p>';
+    return;
+  }
 
+  container.innerHTML = channels.map(c => `
+    <div class="admin-item">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <strong>${c.username}</strong> ${c.is_verified ? VERIFIED_BADGE_SVG : ''}
+          <div style="font-size:12px; color:var(--text-muted);">${c.contact_email || 'Без почты'}</div>
+        </div>
+        <div>
+          ${c.is_banned 
+            ? '<span class="status-pill pill-ban">Забанен</span>' 
+            : (c.is_approved 
+                ? '<span class="status-pill pill-ok">Одобрен</span>' 
+                : '<span class="status-pill pill-wait">Ждёт одобрения</span>')}
+        </div>
+      </div>
 
-
-${c.username} ${c.is_verified ? VERIFIED_BADGE_SVG : ''}
-${c.contact_email || 'Без почты'}
-
-
-${c.is_banned
-? 'Забанен'
-: (c.is_approved
-? 'Одобрен'
-: 'Ждёт одобрения')}
-
-${c.is_approved ? 'Отозвать доступ' : '✅ Одобрить паблик'}
-
-
-${c.is_verified ? 'Снять галочку' : '☑️ Выдать галочку'}
-
-
-${c.is_banned ? '🔓 Разблокировать паблик' : '🚫 Заблокировать паблик'}
-
-
-
-`).join('');
+      <div class="admin-actions">
+        <button class="${c.is_approved ? 'secondary' : 'success'}" onclick="adminToggleField('${c.id}', 'is_approved', ${c.is_approved})">
+          ${c.is_approved ? 'Отозвать доступ' : '✅ Одобрить паблик'}
+        </button>
+        <button class="secondary" onclick="adminToggleField('${c.id}', 'is_verified', ${c.is_verified})">
+          ${c.is_verified ? 'Снять галочку' : '☑️ Выдать галочку'}
+        </button>
+        <button class="danger" style="grid-column: span 2;" onclick="adminToggleField('${c.id}', 'is_banned', ${c.is_banned})">
+          ${c.is_banned ? '🔓 Разблокировать паблик' : '🚫 Заблокировать паблик'}
+        </button>
+      </div>
+    </div>
+  `).join('');
 }

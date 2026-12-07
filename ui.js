@@ -3,9 +3,8 @@ let onlySubsFeed = false;
 let weatherParticles = [];
 let weatherAnimId = null;
 
-const VERIFIED_BADGE_SVG = `<svg class="verified-icon" viewBox="0 0 24 24" fill="none" xmlns="http://w3.org"><defs><linearGradient id="vGrad" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><path d="M12 2.5C13.3 2.5 14.3 3.7 15.5 4.2C16.7 4.7 18.2 4.3 19.1 5.2C20 6.1 19.6 7.6 20.1 8.8C20.6 10 21.8 11 21.8 12.3C21.8 13.6 20.6 14.6 20.1 15.8C19.6 17 20 18.5 19.1 19.4C18.2 20.3 16.7 19.9 15.5 20.4C14.3 20.9 13.3 22.1 12 22.1C10.7 22.1 9.7 20.9 8.5 20.4C7.3 19.9 5.8 20.3 4.9 19.4C4 18.5 4.4 17 3.9 15.8C3.4 14.6 2.2 13.6 2.2 12.3C2.2 11 3.4 10 3.9 8.8C4.4 7.6 4 6.1 4.9 5.2C5.8 4.3 7.3 4.7 8.5 4.2C9.7 3.7 10.7 2.5 12 2.5Z" stroke="url(#vGrad)" stroke-width="2.2" stroke-linejoin="round"/><path d="M8.5 12.5L11 15L15.8 9.8" stroke="url(#vGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const VERIFIED_BADGE_SVG = '<svg class="verified-icon" viewBox="0 0 24 24" fill="none"><defs><linearGradient id="vGrad" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><path d="M12 2.5C13.3 2.5 14.3 3.7 15.5 4.2C16.7 4.7 18.2 4.3 19.1 5.2C20 6.1 19.6 7.6 20.1 8.8C20.6 10 21.8 11 21.8 12.3C21.8 13.6 20.6 14.6 20.1 15.8C19.6 17 20 18.5 19.1 19.4C18.2 20.3 16.7 19.9 15.5 20.4C14.3 20.9 13.3 22.1 12 22.1C10.7 22.1 9.7 20.9 8.5 20.4C7.3 19.9 5.8 20.3 4.9 19.4C4 18.5 4.4 17 3.9 15.8C3.4 14.6 2.2 13.6 2.2 12.3C2.2 11 3.4 10 3.9 8.8C4.4 7.6 4 6.1 4.9 5.2C5.8 4.3 7.3 4.7 8.5 4.2C9.7 3.7 10.7 2.5 12 2.5Z" stroke="url(#vGrad)" stroke-width="2.2" stroke-linejoin="round"/><path d="M8.5 12.5L11 15L15.8 9.8" stroke="url(#vGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-// 1. Личный переключатель пользователя (Тёмная / Светлая)
 function applyUserColorMode() {
   const isLight = localStorage.getItem('pulse_light_mode') === 'true';
   document.body.classList.toggle('light-mode', isLight);
@@ -14,13 +13,16 @@ function applyUserColorMode() {
 }
 applyUserColorMode();
 
-document.getElementById('mode-toggle-btn').onclick = () => {
-  const nextLight = !document.body.classList.contains('light-mode');
-  localStorage.setItem('pulse_light_mode', nextLight);
-  applyUserColorMode();
-};
+const modeBtn = document.getElementById('mode-toggle-btn');
+if (modeBtn) {
+  modeBtn.onclick = () => {
+    const nextLight = !document.body.classList.contains('light-mode');
+    localStorage.setItem('pulse_light_mode', nextLight);
+    applyUserColorMode();
+  };
+}
 
-// 2. Глобальный сезон от Админа (Обычная / Новый год / Осень)
+
 function applyTheme(themeId) {
   document.body.classList.remove('theme-newyear', 'theme-autumn');
   if (themeId === 'newyear') document.body.classList.add('theme-newyear');
@@ -30,10 +32,10 @@ function applyTheme(themeId) {
 
 function startWeatherEffect(themeId) {
   const canvas = document.getElementById('weather-canvas');
+  if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (weatherAnimId) cancelAnimationFrame(weatherAnimId);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-
   if (themeId === 'default') return;
 
   canvas.width = window.innerWidth;
@@ -58,7 +60,6 @@ function startWeatherEffect(themeId) {
       p.y += p.speedY;
       p.x += p.speedX + Math.sin(p.angle) * 0.4;
       p.angle += p.spin;
-
       if (p.y > canvas.height + 10) { p.y = -10; p.x = Math.random() * canvas.width; }
       if (p.x > canvas.width + 10) p.x = -10;
       if (p.x < -10) p.x = canvas.width + 10;
@@ -131,10 +132,9 @@ function showApp() {
   renderMyProfileOverview();
   loadFeed();
 }
-
 async function renderMyProfileOverview() {
   const box = document.getElementById('my-profile-overview');
-  box.innerHTML = '<p style="color:var(--text-muted)">Загрузка данных профиля...</p>';
+  box.innerHTML = '<p style="color:var(--text-muted)">Загрузка...</p>';
   const info = await getFullProfileInfo(currentUser.id);
 
   if (info.profile.role === 'channel') {
@@ -142,7 +142,7 @@ async function renderMyProfileOverview() {
       <div style="text-align:center;">
         <img class="avatar" style="width:72px; height:72px; margin:0 auto 8px;" src="${info.profile.avatar_url || ''}">
         <h3 class="username-row">${info.profile.username} ${info.profile.is_verified ? VERIFIED_BADGE_SVG : ''}</h3>
-        <div style="font-size:12px; color:var(--text-muted);">${info.profile.is_approved ? 'Одобренный паблик' : '⏳ Ожидает одобрения админа'}</div>
+        <div style="font-size:12px; color:var(--text-muted);">${info.profile.is_approved ? 'Одобренный паблик' : '⏳ Ожидает одобрения'}</div>
         <div class="stats-grid">
           <div class="stat-box"><div class="stat-num">${info.subsCount}</div><div class="stat-label">Подписчиков</div></div>
           <div class="stat-box"><div class="stat-num">${info.posts.length}</div><div class="stat-label">Постов</div></div>
@@ -207,14 +207,15 @@ document.getElementById('publish-btn').onclick = async () => {
   document.getElementById('post-images').value = '';
   document.getElementById('char-count').innerText = '0 / 1000';
 };
+
 async function loadFeed(isSilent = false) {
   const container = document.getElementById('feed-list');
   if (!isSilent && !container.innerHTML) {
-    container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">Загрузка ленты...</p>';
+    container.innerHTML = '<p style="text-align:center; color:var(--text-muted);">Загрузка...</p>';
   }
   const posts = await fetchPosts({ onlySubs: onlySubsFeed });
   if (!posts.length && onlySubsFeed) {
-    container.innerHTML = '<div class="card"><p style="color:var(--text-muted);text-align:center;">Вы ещё не подписаны ни на один канал или в них пока нет постов.</p></div>';
+    container.innerHTML = '<div class="card"><p style="color:var(--text-muted);text-align:center;">Нет постов по подпискам.</p></div>';
     return;
   }
   renderPosts(posts, container);
@@ -238,13 +239,10 @@ function renderPosts(posts, container) {
           <div style="font-size:11px; color:var(--text-muted);">${new Date(post.created_at).toLocaleString('ru-RU', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}</div>
         </div>
       </div>
-
       <p class="post-content">${post.content}</p>
-      
       <div class="post-images">
         ${(post.images || []).map(img => `<img src="${img}">`).join('')}
       </div>
-
       <div class="post-actions">
         <button id="like-btn-${post.id}" class="action-btn ${isLiked ? 'liked' : ''}" onclick="handleLikeClick('${post.id}', ${isLiked}, ${likesCount})">
           ${isLiked ? '❤️' : '🤍'} ${likesCount}
@@ -253,20 +251,14 @@ function renderPosts(posts, container) {
           💬 ${comments.length}
         </button>
       </div>
-
       <div id="comments-${post.id}" class="comments-box hidden">
-        ${comments.map(c => `
-          <div class="comment-item">
-            <span class="comment-author" onclick="openUserOrChannelModal('${c.author_id}')">${c.profiles?.username || 'Пользователь'}:</span> ${c.content}
-          </div>
-        `).join('')}
+        ${comments.map(c => `<div class="comment-item"><span class="comment-author" onclick="openUserOrChannelModal('${c.author_id}')">${c.profiles?.username || 'Юзер'}:</span> ${c.content}</div>`).join('')}
         <div class="comment-form">
-          <input type="text" id="comm-input-${post.id}" placeholder="Написать комментарий...">
+          <input type="text" id="comm-input-${post.id}" placeholder="Комментарий...">
           <button onclick="handleSendComment('${post.id}')">➤</button>
         </div>
       </div>
-
-      ${currentProfile.role === 'admin' ? `<button class="danger" style="margin-top:10px" onclick="deletePost('${post.id}')">🗑 Удалить пост</button>` : ''}
+      ${currentProfile.role === 'admin' ? `<button class="danger" style="margin-top:10px" onclick="deletePost('${post.id}')">🗑 Удалить</button>` : ''}
     </div>
   `}).join('');
 }
@@ -298,34 +290,27 @@ async function openUserOrChannelModal(targetId) {
   const modal = document.getElementById('channel-modal');
   const body = document.getElementById('channel-modal-body');
   modal.classList.remove('hidden');
-  body.innerHTML = '<p style="text-align:center; color:var(--text-muted);">Загрузка профиля...</p>';
+  body.innerHTML = '<p style="text-align:center;">Загрузка...</p>';
 
   const info = await getFullProfileInfo(targetId);
 
   if (info.profile.role === 'channel') {
     document.getElementById('modal-title').innerText = 'Профиль канала';
     const isSub = mySubscriptions.includes(targetId);
-
     body.innerHTML = `
       <div style="text-align:center; margin-bottom:16px;">
         <img class="avatar" style="width:76px; height:76px; margin:0 auto 10px;" src="${info.profile.avatar_url || ''}">
-        <h2 class="username-row" style="margin-bottom:4px;">${info.profile.username} ${info.profile.is_verified ? VERIFIED_BADGE_SVG : ''}</h2>
+        <h2 class="username-row">${info.profile.username} ${info.profile.is_verified ? VERIFIED_BADGE_SVG : ''}</h2>
         ${info.profile.bio ? `<p style="margin-top:6px; font-size:14px; color:var(--text-muted);">${info.profile.bio}</p>` : ''}
         <div class="stats-grid">
           <div class="stat-box"><div class="stat-num">${info.subsCount}</div><div class="stat-label">Подписчиков</div></div>
           <div class="stat-box"><div class="stat-num">${info.posts.length}</div><div class="stat-label">Постов</div></div>
           <div class="stat-box"><div class="stat-num">${info.totalLikes}</div><div class="stat-label">Лайков</div></div>
         </div>
-        ${info.profile.id !== currentUser.id ? `
-          <button id="modal-sub-btn" class="${isSub ? 'secondary' : ''}">
-            ${isSub ? '✓ Вы подписаны' : '+ Подписаться'}
-          </button>
-        ` : ''}
+        ${info.profile.id !== currentUser.id ? `<button id="modal-sub-btn" class="${isSub ? 'secondary' : ''}">${isSub ? '✓ Вы подписаны' : '+ Подписаться'}</button>` : ''}
       </div>
-      <h4 style="margin-bottom:10px;">Публикации:</h4>
-      <div id="modal-channel-posts"></div>
+      <h4>Публикации:</h4><div id="modal-channel-posts"></div>
     `;
-
     if (document.getElementById('modal-sub-btn')) {
       document.getElementById('modal-sub-btn').onclick = async () => {
         await toggleSubscribe(targetId);
@@ -339,49 +324,34 @@ async function openUserOrChannelModal(targetId) {
       <div style="text-align:center; margin-bottom:16px;">
         <div class="avatar" style="width:68px; height:68px; margin:0 auto 10px; display:flex; align-items:center; justify-content:center; font-size:26px;">👤</div>
         <h2>${info.profile.username} ${info.profile.role === 'admin' ? '👑' : ''}</h2>
-        <p style="font-size:13px; color:var(--text-muted);">${info.profile.role === 'admin' ? 'Владелец платформы' : 'Читатель'}</p>
       </div>
-      <h4>⭐ Подписки пользователя (${info.following.length}):</h4>
+      <h4>⭐ Подписки (${info.following.length}):</h4>
       ${info.following.length ? info.following.map(ch => `
-        <div class="post-header" style="background:var(--bg); padding:10px; border-radius:12px; margin-top:8px; margin-bottom:0;" onclick="openUserOrChannelModal('${ch.id}')">
+        <div class="post-header" style="background:var(--bg); padding:10px; border-radius:12px; margin-top:8px;" onclick="openUserOrChannelModal('${ch.id}')">
           <img class="avatar" style="width:36px; height:36px;" src="${ch.avatar_url || ''}">
           <strong class="username-row">${ch.username} ${ch.is_verified ? VERIFIED_BADGE_SVG : ''}</strong>
         </div>
-      `).join('') : '<p style="font-size:13px; color:var(--text-muted); margin-top:8px;">Ни на кого не подписан.</p>'}
+      `).join('') : '<p style="font-size:13px; color:var(--text-muted);">Нет подписок.</p>'}
     `;
   }
 }
 
-document.getElementById('close-modal-btn').onclick = () => {
-  document.getElementById('channel-modal').classList.add('hidden');
-};
+document.getElementById('close-modal-btn').onclick = () => document.getElementById('channel-modal').classList.add('hidden');
 
 document.getElementById('search-input').oninput = async (e) => {
   const q = e.target.value.trim();
   const resDiv = document.getElementById('search-results');
   if (!q) return resDiv.innerHTML = '';
-
   const channels = await searchChannels(q);
   const posts = await fetchPosts({ query: q });
-
-  let html = '<h4 style="margin:10px 0;">Каналы:</h4>';
-  html += channels.map(c => `
-    <div class="card post-header" onclick="openUserOrChannelModal('${c.id}')">
-      <img class="avatar" src="${c.avatar_url || ''}">
-      <strong class="username-row">${c.username} ${c.is_verified ? VERIFIED_BADGE_SVG : ''}</strong>
-    </div>
-  `).join('') || '<p style="color:var(--text-muted)">Каналов не найдено</p>';
-
+  let html = '<h4 style="margin:10px 0;">Каналы:</h4>' + (channels.map(c => '<div class="card post-header" onclick="openUserOrChannelModal(\'' + c.id + '\')"><img class="avatar" src="' + (c.avatar_url || '') + '"><strong class="username-row">' + c.username + (c.is_verified ? VERIFIED_BADGE_SVG : '') + '</strong></div>').join('') || '<p style="color:var(--text-muted)">Не найдено</p>');
   html += '<h4 style="margin:14px 0 10px;">Новости:</h4><div id="search-posts-container"></div>';
   resDiv.innerHTML = html;
   renderPosts(posts, document.getElementById('search-posts-container'));
 };
 
 document.getElementById('save-profile-btn').onclick = () => {
-  const newName = document.getElementById('edit-username').value;
-  const newBio = document.getElementById('edit-bio').value;
-  const avatarFile = document.getElementById('avatar-input').files[0];
-  updateProfile(newName, newBio, avatarFile);
+  updateProfile(document.getElementById('edit-username').value, document.getElementById('edit-bio').value, document.getElementById('avatar-input').files[0]);
 };
 
 document.getElementById('logout-btn').onclick = logout;
@@ -389,51 +359,6 @@ document.getElementById('logout-btn').onclick = logout;
 async function renderAdminPanel() {
   const channels = await adminGetChannels();
   const container = document.getElementById('admin-channels-list');
-
-  const themeControlsHtml = `
-    <div class="admin-item" style="margin-bottom: 16px; border-color: var(--primary);">
-      <strong>🎨 Тема оформления для всех пользователей:</strong>
-      <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; margin-top:10px;">
-        <button class="secondary" style="margin:0; padding:8px; font-size:12px;" onclick="adminSetGlobalTheme('default')">🌑 Обычная</button>
-        <button class="secondary" style="margin:0; padding:8px; font-size:12px;" onclick="adminSetGlobalTheme('newyear')">❄️ Новый год</button>
-        <button class="secondary" style="margin:0; padding:8px; font-size:12px;" onclick="adminSetGlobalTheme('autumn')">🍂 Осень</button>
-      </div>
-    </div>
-  `;
-
-  if (!channels.length) {
-    container.innerHTML = themeControlsHtml + '<p style="color:var(--text-muted); margin-top:10px;">Пока нет ни одного паблика.</p>';
-    return;
-  }
-
-  container.innerHTML = themeControlsHtml + channels.map(c => `
-    <div class="admin-item">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <div class="username-row"><strong>${c.username}</strong> ${c.is_verified ? VERIFIED_BADGE_SVG : ''}</div>
-          <div style="font-size:12px; color:var(--text-muted);">${c.contact_email || 'Без почты'}</div>
-        </div>
-        <div>
-          ${c.is_banned 
-            ? '<span class="status-pill pill-ban">Забанен</span>' 
-                        : (c.is_approved 
-                ? '<span class="status-pill pill-ok">Одобрен</span>' 
-                : '<span class="status-pill pill-wait">Ждёт одобрения</span>')}
-        </div>
-      </div>
-
-      <div class="admin-actions">
-        <button class="${c.is_approved ? 'secondary' : 'success'}" onclick="adminToggleField('${c.id}', 'is_approved', ${c.is_approved})">
-          ${c.is_approved ? 'Отозвать доступ' : '✅ Одобрить паблик'}
-        </button>
-        <button class="secondary" onclick="adminToggleField('${c.id}', 'is_verified', ${c.is_verified})">
-          ${c.is_verified ? 'Снять галочку' : '☑️ Выдать галочку'}
-        </button>
-        <button class="danger" style="grid-column: span 2;" onclick="adminToggleField('${c.id}', 'is_banned', ${c.is_banned})">
-          ${c.is_banned ? '🔓 Разблокировать паблик' : '🚫 Заблокировать паблик'}
-        </button>
-      </div>
-    </div>
-  `).join('');
+  const themeHtml = '<div class="admin-item" style="margin-bottom:16px; border-color:var(--primary);"><strong>🎨 Тема сайта для всех:</strong><div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px;"><button class="secondary" style="margin:0;padding:8px;font-size:12px;" onclick="adminSetGlobalTheme(\'default\')">🌑 Обычная</button><button class="secondary" style="margin:0;padding:8px;font-size:12px;" onclick="adminSetGlobalTheme(\'newyear\')">❄️ Новый год</button><button class="secondary" style="margin:0;padding:8px;font-size:12px;" onclick="adminSetGlobalTheme(\'autumn\')">🍂 Осень</button></div></div>';
+  container.innerHTML = themeHtml + channels.map(c => '<div class="admin-item"><div style="display:flex;justify-content:space-between;"><strong class="username-row">' + c.username + (c.is_verified ? VERIFIED_BADGE_SVG : '') + '</strong><span>' + (c.is_banned ? 'Забанен' : (c.is_approved ? 'Одобрен' : 'Ждёт')) + '</span></div><div class="admin-actions"><button class="' + (c.is_approved ? 'secondary' : 'success') + '" onclick="adminToggleField(\'' + c.id + '\',\'is_approved\',' + c.is_approved + ')">' + (c.is_approved ? 'Отозвать' : '✅ Одобрить') + '</button><button class="secondary" onclick="adminToggleField(\'' + c.id + '\',\'is_verified\',' + c.is_verified + ')">' + (c.is_verified ? 'Снять галку' : '☑️ Галочка') + '</button><button class="danger" style="grid-column:span 2;" onclick="adminToggleField(\'' + c.id + '\',\'is_banned\',' + c.is_banned + ')">' + (c.is_banned ? '🔓 Разбанить' : '🚫 Забанить') + '</button></div></div>').join('');
 }
-

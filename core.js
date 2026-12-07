@@ -166,11 +166,15 @@ async function adminGetChannels() {
 }
 
 async function adminToggleField(channelId, field, currentValue) {
-  await supabaseClient.from('profiles').update({ [field]: !currentValue }).eq('id', channelId);
-  renderAdminPanel();
+  const { error } = await supabaseClient
+    .from('profiles')
+    .update({ [field]: !currentValue })
+    .eq('id', channelId);
+    
+  if (error) {
+    alert('Ошибка админки: ' + error.message);
+  } else {
+    await renderAdminPanel();
+  }
 }
 
-async function deletePost(postId) {
-  await supabaseClient.from('posts').delete().eq('id', postId);
-  loadFeed();
-}

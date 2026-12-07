@@ -27,6 +27,7 @@
 <body>
 
 <div class="container">
+  <!-- ЭКРАН АВТОРИЗАЦИИ -->
   <div id="auth-screen" class="card">
     <h2 id="auth-title">Вход</h2>
     <input type="text" id="username" placeholder="Никнейм (английскими буквами)">
@@ -42,7 +43,9 @@
     <button id="toggle-auth-btn" class="secondary">Нет аккаунта? Регистрация</button>
   </div>
 
+  <!-- ОСНОВНОЕ ПРИЛОЖЕНИЕ -->
   <div id="app-screen" class="hidden">
+    <!-- Вкладка 1: Рекомендации -->
     <div id="tab-feed">
       <div id="create-post-box" class="card hidden">
         <h3>Новая публикация</h3>
@@ -54,6 +57,7 @@
       <div id="feed-list"></div>
     </div>
 
+    <!-- Вкладка 2: Поиск -->
     <div id="tab-search" class="hidden">
       <div class="card">
         <input type="text" id="search-input" placeholder="Поиск по новостям или каналам...">
@@ -61,6 +65,7 @@
       <div id="search-results"></div>
     </div>
 
+    <!-- Вкладка 3: Профиль и Админка -->
     <div id="tab-profile" class="hidden">
       <div class="card">
         <h3>Ваш профиль</h3>
@@ -74,6 +79,7 @@
         <button id="logout-btn" class="secondary">Выйти</button>
       </div>
 
+      <!-- Админ панель -->
       <div id="admin-panel" class="card hidden">
         <h3>👑 Панель владельца</h3>
         <div id="admin-channels-list"></div>
@@ -82,13 +88,14 @@
   </div>
 </div>
 
+<!-- Нижняя навигация -->
 <nav id="bottom-nav" class="bottom-nav hidden">
   <button class="nav-btn active" data-tab="feed">Рекомендации</button>
   <button class="nav-btn" data-tab="search">Поиск</button>
   <button class="nav-btn" data-tab="profile">Профиль</button>
 </nav>
 
-<script src="core.js"></script>
-<script src="ui.js"></script>
+<script src="core.js?v=2"></script>
+<script src="ui.js?v=2"></script>
 </body>
 </html>

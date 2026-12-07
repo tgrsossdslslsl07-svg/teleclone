@@ -27,21 +27,26 @@ function loadSupabaseLib(url, fallbackUrl) {
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
    const MAX_ONLINE_USERS = 200;
 let presenceJoined = false;
+let currentOnlineCount = 1;
 
 async function initApp() {
   await loadGlobalTheme();
 
-  // Создаём комнату подсчёта живого онлайна
   const room = supabaseClient.channel('pulse-online-limit', {
     config: { presence: { key: Math.random().toString(36).substring(2) } }
   });
 
   room
     .on('presence', { event: 'sync' }, async () => {
-      if (presenceJoined) return; // Если пользователь уже внутри — не выкидываем его
-
       const state = room.presenceState();
       const onlineCount = Object.keys(state).length;
+      currentOnlineCount = onlineCount;
+
+      // Если открыта админ-панель — сразу обновляем цифру на экране
+      const badge = document.getElementById('admin-online-counter');
+      if (badge) badge.innerText = `${onlineCount} / ${MAX_ONLINE_USERS}`;
+
+      if (presenceJoined) return;
 
       const { data: { session } } = await supabaseClient.auth.getSession();
       if (session) {
@@ -49,7 +54,6 @@ async function initApp() {
         await loadCurrentProfile();
       }
 
-      // Проверяем: если уже 200 человек (и это не Админ) — закрываем вход
       const isAdmin = currentProfile?.role === 'admin';
       if (onlineCount > MAX_ONLINE_USERS && !isAdmin) {
         await room.untrack();
@@ -57,7 +61,6 @@ async function initApp() {
         return;
       }
 
-      // Место есть! Фиксируем вход и запускаем приложение
       presenceJoined = true;
       if (currentProfile) {
         await loadMySubscriptions();

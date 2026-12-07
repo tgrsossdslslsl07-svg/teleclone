@@ -5,7 +5,7 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 let supabaseClient = null;
 let currentUser = null;
 let currentProfile = null;
-let mySubscriptions = []; // Список ID каналов, на которые подписан пользователь
+let mySubscriptions = [];
 
 const sbScript = document.createElement('script');
 sbScript.src = 'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2' + '/dist/umd/supabase.min.js';
@@ -24,9 +24,9 @@ async function initApp() {
   const { data: { session } } = await supabaseClient.auth.getSession();
   if (session) {
     currentUser = session.user;
-    await loadCurrentProfile();
-    await loadMySubscriptions();
+    await Promise.all([loadCurrentProfile(), loadMySubscriptions()]);
     if (currentProfile) {
+      setupRealtimeSync();
       showApp();
     } else {
       showAuth();
@@ -34,6 +34,23 @@ async function initApp() {
   } else {
     showAuth();
   }
+}
+
+// Живая синхронизация в реальном времени
+let syncTimer = null;
+function setupRealtimeSync() {
+  supabaseClient
+    .channel('realtime-newsline')
+    .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+      // Небольшая задержка группирует пачку изменений, чтобы не тормозить телефон
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        if (!document.getElementById('tab-feed').classList.contains('hidden')) {
+          loadFeed(true);
+        }
+      }, 600);
+    })
+    .subscribe();
 }
 
 async function loadCurrentProfile() {
@@ -47,7 +64,7 @@ async function loadMySubscriptions() {
 }
 
 async function handleAuth(isRegister, username, password, contactEmail, role) {
-  if (!supabaseClient) return alert('Подождите секунду, база загружается...');
+  if (!supabaseClient) return alert('База загружается...');
   if (!username || !password) return alert('Введите ник и пароль!');
   if (!/^[a-zA-Z0-9_]+$/.test(username.trim())) return alert('Ник должен быть на английском!');
 
@@ -106,7 +123,6 @@ async function createPost(text, files) {
   loadFeed();
 }
 
-// Получение постов вместе с лайками и комментариями
 async function fetchPosts(options = {}) {
   let req = supabaseClient
     .from('posts')
@@ -128,13 +144,11 @@ async function fetchPosts(options = {}) {
   const { data, error } = await req;
   if (error) {
     console.error('Ошибка загрузки постов:', error);
-    alert('Ошибка загрузки ленты: ' + error.message);
     return [];
   }
   return (data || []).filter(p => !p.profiles?.is_banned);
 }
 
-// Лайк / Дизлайк
 async function toggleLike(postId, isLiked) {
   if (isLiked) {
     await supabaseClient.from('likes').delete().eq('user_id', currentUser.id).eq('post_id', postId);
@@ -143,33 +157,47 @@ async function toggleLike(postId, isLiked) {
   }
 }
 
-// Добавление комментария
 async function addComment(postId, text) {
   if (!text.trim()) return;
-  const { error } = await supabaseClient.from('comments').insert([{
+  await supabaseClient.from('comments').insert([{
     post_id: postId,
     author_id: currentUser.id,
     content: text.trim()
   }]);
-  if (error) alert('Ошибка комментария: ' + error.message);
 }
 
-// Подписка / Отписка
 async function toggleSubscribe(channelId) {
   const isSub = mySubscriptions.includes(channelId);
   if (isSub) {
+    mySubscriptions = mySubscriptions.filter(id => id !== channelId);
     await supabaseClient.from('subscriptions').delete().eq('user_id', currentUser.id).eq('channel_id', channelId);
   } else {
+    mySubscriptions.push(channelId);
     await supabaseClient.from('subscriptions').insert([{ user_id: currentUser.id, channel_id: channelId }]);
   }
-  await loadMySubscriptions();
 }
 
-// Данные конкретного канала для профиля
-async function getChannelProfile(channelId) {
-  const { data: profile } = await supabaseClient.from('profiles').select('*').eq('id', channelId).single();
-  const { count } = await supabaseClient.from('subscriptions').select('*', { count: 'exact', head: true }).eq('channel_id', channelId);
-  return { profile, subsCount: count || 0 };
+// Полная информация о любом профиле (Канал, Читатель или Админ)
+async function getFullProfileInfo(targetId) {
+  const { data: profile } = await supabaseClient.from('profiles').select('*').eq('id', targetId).single();
+  
+  if (profile.role === 'channel') {
+    // Для канала: подписчики, его посты и сумма всех лайков на его постах
+    const [{ count: subsCount }, posts] = await Promise.all([
+      supabaseClient.from('subscriptions').select('*', { count: 'exact', head: true }).eq('channel_id', targetId),
+      fetchPosts({ channelId: targetId })
+    ]);
+    const totalLikes = posts.reduce((sum, p) => sum + (p.likes?.length || 0), 0);
+    return { profile, subsCount: subsCount || 0, posts, totalLikes };
+  } else {
+    // Для читателя или админа: список каналов, на которые он подписан
+    const { data: subs } = await supabaseClient
+      .from('subscriptions')
+      .select('channel_id, profiles:channel_id (id, username, avatar_url, is_verified)')
+      .eq('user_id', targetId);
+    const following = (subs || []).map(s => s.profiles).filter(Boolean);
+    return { profile, following };
+  }
 }
 
 async function searchChannels(query) {
@@ -198,6 +226,7 @@ async function updateProfile(newUsername, newBio, avatarFile) {
   const { error } = await supabaseClient.from('profiles').update(updates).eq('id', currentUser.id);
   if (error) return alert('Ошибка: ' + error.message);
   await loadCurrentProfile();
+  renderMyProfileOverview();
   alert('Профиль обновлен!');
 }
 

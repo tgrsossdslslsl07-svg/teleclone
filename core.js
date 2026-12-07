@@ -7,6 +7,10 @@ let currentUser = null;
 let currentProfile = null;
 let mySubscriptions = [];
 
+const MAX_ONLINE_USERS = 200;
+let presenceJoined = false;
+let currentOnlineCount = 1;
+
 function loadSupabaseLib(url, fallbackUrl) {
   let done = false;
   const s = document.createElement('script');
@@ -18,16 +22,34 @@ function loadSupabaseLib(url, fallbackUrl) {
       s.remove();
       loadSupabaseLib(fallbackUrl, null);
     }
-  }, 3000); // Если за 3 секунды не загрузилось — сразу пробуем зеркало
+  }, 3000);
 
   s.onload = () => {
     if (done) return;
     done = true;
     clearTimeout(timer);
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-   const MAX_ONLINE_USERS = 200;
-let presenceJoined = false;
-let currentOnlineCount = 1;
+    initApp();
+  };
+  s.onerror = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    if (fallbackUrl) loadSupabaseLib(fallbackUrl, null);
+    else alert('Ошибка сети: не удалось загрузить базу данных.');
+  };
+  document.head.appendChild(s);
+}
+
+loadSupabaseLib(
+  'https://' + 'cdn.jsdelivr.net' + '/npm/' + '@supabase/supabase-js@2' + '/dist/umd/supabase.min.js',
+  'https://' + 'unpkg.com' + '/@supabase/supabase-js@2' + '/dist/umd/supabase.js'
+);
+
+function makeTechEmail(username) {
+  const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  return clean + '@newsapp.local';
+}
 
 async function initApp() {
   await loadGlobalTheme();
@@ -42,9 +64,8 @@ async function initApp() {
       const onlineCount = Object.keys(state).length;
       currentOnlineCount = onlineCount;
 
-      // Если открыта админ-панель — сразу обновляем цифру на экране
       const badge = document.getElementById('admin-online-counter');
-      if (badge) badge.innerText = `${onlineCount} / ${MAX_ONLINE_USERS}`;
+      if (badge) badge.innerText = onlineCount + ' / ' + MAX_ONLINE_USERS;
 
       if (presenceJoined) return;
 
@@ -54,10 +75,11 @@ async function initApp() {
         await loadCurrentProfile();
       }
 
-      const isAdmin = currentProfile?.role === 'admin';
+      const isAdmin = currentProfile && currentProfile.role === 'admin';
       if (onlineCount > MAX_ONLINE_USERS && !isAdmin) {
         await room.untrack();
-        document.getElementById('server-full-screen').classList.remove('hidden');
+        const fullScreen = document.getElementById('server-full-screen');
+        if (fullScreen) fullScreen.classList.remove('hidden');
         return;
       }
 
@@ -77,29 +99,6 @@ async function initApp() {
     });
 }
 
-
-function makeTechEmail(username) {
-  const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-  return `${clean}@newsapp.local`;
-}
-
-async function initApp() {
-  await loadGlobalTheme();
-  const { data: { session } } = await supabaseClient.auth.getSession();
-  if (session) {
-    currentUser = session.user;
-    await Promise.all([loadCurrentProfile(), loadMySubscriptions()]);
-    if (currentProfile) {
-      setupRealtimeSync();
-      showApp();
-    } else {
-      showAuth();
-    }
-  } else {
-    showAuth();
-  }
-}
-
 let syncTimer = null;
 function setupRealtimeSync() {
   supabaseClient
@@ -108,14 +107,14 @@ function setupRealtimeSync() {
       clearTimeout(syncTimer);
       syncTimer = setTimeout(() => {
         loadGlobalTheme();
-        if (!document.getElementById('tab-feed').classList.contains('hidden')) {
+        const feedTab = document.getElementById('tab-feed');
+        if (feedTab && !feedTab.classList.contains('hidden')) {
           loadFeed(true);
         }
       }, 500);
     })
     .subscribe();
 }
-
 async function loadGlobalTheme() {
   const { data } = await supabaseClient.from('app_settings').select('current_theme').eq('id', 1).single();
   if (data && typeof applyTheme === 'function') {
@@ -155,7 +154,7 @@ async function handleAuth(isRegister, username, password, contactEmail, role) {
       p_role: role
     });
     if (error) return alert('Ошибка: ' + error.message);
-    if (data?.error) return alert(data.error);
+    if (data && data.error) return alert(data.error);
 
     await supabaseClient.auth.signInWithPassword({ email: techEmail, password: password });
     alert(role === 'user' ? 'Регистрация успешна!' : 'Заявка на паблик отправлена. Ожидайте одобрения админа.');
@@ -172,7 +171,7 @@ async function logout() {
 }
 
 async function uploadFile(file) {
-  const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  const fileName = Date.now() + '_' + Math.random().toString(36).substring(7);
   const { error } = await supabaseClient.storage.from('media').upload(fileName, file);
   if (error) throw error;
   const { data } = supabaseClient.storage.from('media').getPublicUrl(fileName);
@@ -202,15 +201,10 @@ async function createPost(text, files) {
 async function fetchPosts(options = {}) {
   let req = supabaseClient
     .from('posts')
-    .select(`
-      *,
-      profiles:author_id (id, username, avatar_url, is_verified, is_banned),
-      likes (user_id),
-      comments (id, content, created_at, author_id, profiles:author_id (username))
-    `)
+    .select('*, profiles:author_id (id, username, avatar_url, is_verified, is_banned), likes (user_id), comments (id, content, created_at, author_id, profiles:author_id (username))')
     .order('created_at', { ascending: false });
 
-  if (options.query) req = req.ilike('content', `%${options.query}%`);
+  if (options.query) req = req.ilike('content', '%' + options.query + '%');
   if (options.channelId) req = req.eq('author_id', options.channelId);
   if (options.onlySubs) {
     if (mySubscriptions.length === 0) return [];
@@ -222,7 +216,7 @@ async function fetchPosts(options = {}) {
     console.error('Ошибка загрузки постов:', error);
     return [];
   }
-  return (data || []).filter(p => !p.profiles?.is_banned);
+  return (data || []).filter(p => !(p.profiles && p.profiles.is_banned));
 }
 
 async function toggleLike(postId, isLiked) {
@@ -261,7 +255,7 @@ async function getFullProfileInfo(targetId) {
       supabaseClient.from('subscriptions').select('*', { count: 'exact', head: true }).eq('channel_id', targetId),
       fetchPosts({ channelId: targetId })
     ]);
-    const totalLikes = posts.reduce((sum, p) => sum + (p.likes?.length || 0), 0);
+    const totalLikes = posts.reduce((sum, p) => sum + (p.likes ? p.likes.length : 0), 0);
     return { profile, subsCount: subsCount || 0, posts, totalLikes };
   } else {
     const { data: subs } = await supabaseClient
@@ -280,7 +274,7 @@ async function searchChannels(query) {
     .select('*')
     .eq('role', 'channel')
     .eq('is_banned', false)
-    .ilike('username', `%${query}%`);
+    .ilike('username', '%' + query + '%');
   return data || [];
 }
 

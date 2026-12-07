@@ -1,6 +1,5 @@
 let isRegisterMode = false;
 
-// Переключение Вход / Регистрация
 document.getElementById('toggle-auth-btn').onclick = () => {
   isRegisterMode = !isRegisterMode;
   document.getElementById('auth-title').innerText = isRegisterMode ? 'Регистрация' : 'Вход';
@@ -9,7 +8,6 @@ document.getElementById('toggle-auth-btn').onclick = () => {
   document.getElementById('toggle-auth-btn').innerText = isRegisterMode ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Регистрация';
 };
 
-// Отправка формы Входа / Регистрации (Ник + Пароль, затем Почта)
 document.getElementById('auth-submit-btn').onclick = () => {
   const user = document.getElementById('username').value;
   const pass = document.getElementById('password').value;
@@ -33,7 +31,6 @@ function showApp() {
   document.getElementById('app-screen').classList.remove('hidden');
   document.getElementById('bottom-nav').classList.remove('hidden');
 
-  // Настройка прав интерфейса
   if (currentProfile.role === 'channel' && currentProfile.is_approved) {
     document.getElementById('create-post-box').classList.remove('hidden');
   }
@@ -51,7 +48,6 @@ function showApp() {
   loadFeed();
 }
 
-// Навигация по 3 вкладкам
 document.querySelectorAll('.nav-btn').forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -64,12 +60,10 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
   };
 });
 
-// Счетчик символов поста
 document.getElementById('post-text').oninput = (e) => {
   document.getElementById('char-count').innerText = `${e.target.value.length} / 1000`;
 };
 
-// Публикация поста
 document.getElementById('publish-btn').onclick = async () => {
   const text = document.getElementById('post-text').value;
   const files = document.getElementById('post-images').files;
@@ -79,7 +73,6 @@ document.getElementById('publish-btn').onclick = async () => {
   document.getElementById('char-count').innerText = '0 / 1000';
 };
 
-// Отрисовка ленты
 async function loadFeed() {
   const posts = await fetchPosts();
   renderPosts(posts, document.getElementById('feed-list'));
@@ -89,7 +82,7 @@ function renderPosts(posts, container) {
   container.innerHTML = posts.map(post => `
     <div class="card">
       <div class="post-header">
-        <img class="avatar" src="${post.profiles?.avatar_url || 'https://placehold.co'}">
+        <img class="avatar" src="${post.profiles?.avatar_url || ''}" onerror="this.style.background='#0084ff'">
         <div>
           <strong>${post.profiles?.username || 'Канал'}</strong>
           ${post.profiles?.is_verified ? '<span class="badge">✔</span>' : ''}
@@ -104,7 +97,6 @@ function renderPosts(posts, container) {
   `).join('');
 }
 
-// Поиск новостей и каналов
 document.getElementById('search-input').oninput = async (e) => {
   const q = e.target.value.trim();
   const resDiv = document.getElementById('search-results');
@@ -116,7 +108,7 @@ document.getElementById('search-input').oninput = async (e) => {
   let html = '<h4>Каналы:</h4>';
   html += channels.map(c => `
     <div class="card post-header">
-      <img class="avatar" src="${c.avatar_url || 'https://placehold.co'}">
+      <img class="avatar" src="${c.avatar_url || ''}" onerror="this.style.background='#0084ff'">
       <strong>${c.username} ${c.is_verified ? '<span class="badge">✔</span>' : ''}</strong>
     </div>
   `).join('') || '<p>Каналов не найдено</p>';
@@ -126,7 +118,6 @@ document.getElementById('search-input').oninput = async (e) => {
   renderPosts(posts, document.getElementById('search-posts-container'));
 };
 
-// Сохранение профиля
 document.getElementById('save-profile-btn').onclick = () => {
   const newName = document.getElementById('edit-username').value;
   const avatarFile = document.getElementById('avatar-input').files[0];
@@ -135,7 +126,6 @@ document.getElementById('save-profile-btn').onclick = () => {
 
 document.getElementById('logout-btn').onclick = logout;
 
-// Отрисовка админ-панели
 async function renderAdminPanel() {
   const channels = await adminGetChannels();
   document.getElementById('admin-channels-list').innerHTML = channels.map(c => `
@@ -156,5 +146,3 @@ async function renderAdminPanel() {
     </div>
   `).join('');
 }
-
-// Запуск

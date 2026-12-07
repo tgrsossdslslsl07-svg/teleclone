@@ -183,6 +183,12 @@
 <body>
 
 <canvas id="weather-canvas"></canvas>
+<div id="server-full-screen" class="hidden" style="position:fixed; inset:0; z-index:9999; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center;">
+  <div style="font-size:48px; margin-bottom:12px;">⏳</div>
+  <h2>Сервер заполнен (200 / 200)</h2>
+  <p style="color:var(--text-muted); margin-top:8px; max-width:340px;">Сейчас в Pulse одновременно сидят 200 человек. Подождите пару минут, пока освободится место, и попробуйте снова.</p>
+  <button onclick="location.reload()" style="max-width:240px; margin-top:20px;">🔄 Проверить место</button>
+</div>
 
 <div class="header-bar">
   <div class="brand-logo">

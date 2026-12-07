@@ -21,6 +21,7 @@ function makeTechEmail(username) {
 }
 
 async function initApp() {
+  await loadGlobalTheme();
   const { data: { session } } = await supabaseClient.auth.getSession();
   if (session) {
     currentUser = session.user;
@@ -36,21 +37,33 @@ async function initApp() {
   }
 }
 
-// Живая синхронизация в реальном времени
 let syncTimer = null;
 function setupRealtimeSync() {
   supabaseClient
-    .channel('realtime-newsline')
+    .channel('realtime-pulse')
     .on('postgres_changes', { event: '*', schema: 'public' }, () => {
-      // Небольшая задержка группирует пачку изменений, чтобы не тормозить телефон
       clearTimeout(syncTimer);
       syncTimer = setTimeout(() => {
+        loadGlobalTheme();
         if (!document.getElementById('tab-feed').classList.contains('hidden')) {
           loadFeed(true);
         }
-      }, 600);
+      }, 500);
     })
     .subscribe();
+}
+
+async function loadGlobalTheme() {
+  const { data } = await supabaseClient.from('app_settings').select('current_theme').eq('id', 1).single();
+  if (data && typeof applyTheme === 'function') {
+    applyTheme(data.current_theme);
+  }
+}
+
+async function adminSetGlobalTheme(themeId) {
+  const { error } = await supabaseClient.from('app_settings').update({ current_theme: themeId }).eq('id', 1);
+  if (error) return alert('Ошибка смены темы: ' + error.message);
+  applyTheme(themeId);
 }
 
 async function loadCurrentProfile() {
@@ -177,12 +190,10 @@ async function toggleSubscribe(channelId) {
   }
 }
 
-// Полная информация о любом профиле (Канал, Читатель или Админ)
 async function getFullProfileInfo(targetId) {
   const { data: profile } = await supabaseClient.from('profiles').select('*').eq('id', targetId).single();
   
   if (profile.role === 'channel') {
-    // Для канала: подписчики, его посты и сумма всех лайков на его постах
     const [{ count: subsCount }, posts] = await Promise.all([
       supabaseClient.from('subscriptions').select('*', { count: 'exact', head: true }).eq('channel_id', targetId),
       fetchPosts({ channelId: targetId })
@@ -190,7 +201,6 @@ async function getFullProfileInfo(targetId) {
     const totalLikes = posts.reduce((sum, p) => sum + (p.likes?.length || 0), 0);
     return { profile, subsCount: subsCount || 0, posts, totalLikes };
   } else {
-    // Для читателя или админа: список каналов, на которые он подписан
     const { data: subs } = await supabaseClient
       .from('subscriptions')
       .select('channel_id, profiles:channel_id (id, username, avatar_url, is_verified)')

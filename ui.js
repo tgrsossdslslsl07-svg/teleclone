@@ -29,16 +29,13 @@ function applyUserColorMode() {
 }
 applyUserColorMode();
 
-  };
-}
-
-
 function applyTheme(themeId) {
   document.body.classList.remove('theme-newyear', 'theme-autumn');
   if (themeId === 'newyear') document.body.classList.add('theme-newyear');
   if (themeId === 'autumn') document.body.classList.add('theme-autumn');
   startWeatherEffect(themeId);
 }
+
 
 function startWeatherEffect(themeId) {
   const canvas = document.getElementById('weather-canvas');

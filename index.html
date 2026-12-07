@@ -2,41 +2,121 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>NewsLine</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, sans-serif; margin: 0; padding: 0; }
-    body { background: #f0f2f5; color: #1c1e21; padding-bottom: 70px; }
-    .container { max-width: 600px; margin: 0 auto; padding: 15px; }
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #263349;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 80px; line-height: 1.5; }
+    
+    .header-bar {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px; text-align: center; font-weight: 800; font-size: 18px; letter-spacing: 0.5px;
+    }
+    .header-bar span { color: var(--primary); }
+
+    .container { max-width: 580px; margin: 0 auto; padding: 16px; }
     .hidden { display: none !important; }
-    .card { background: #fff; border-radius: 12px; padding: 15px; margin-bottom: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    input, textarea, select, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #ddd; }
-    button { background: #0084ff; color: #fff; border: none; font-weight: bold; cursor: pointer; }
-    button.danger { background: #e41e3f; }
-    button.secondary { background: #e4e6eb; color: #050505; }
-    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; display: flex; border-top: 1px solid #ddd; height: 60px; }
-    .nav-btn { flex: 1; background: none; color: #65676b; border-radius: 0; margin: 0; }
-    .nav-btn.active { color: #0084ff; border-top: 2px solid #0084ff; }
-    .post-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-    .avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #ccc; }
-    .badge { color: #0084ff; font-weight: bold; }
-    .post-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 5px; margin-top: 10px; }
-    .post-images img { width: 100%; border-radius: 8px; max-height: 250px; object-fit: cover; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; margin-bottom: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+    }
+
+    h2, h3, h4 { margin-bottom: 12px; font-weight: 700; }
+    
+    input, textarea, select {
+      width: 100%; padding: 12px 14px; margin-top: 10px;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px;
+      font-size: 15px; outline: none; transition: border 0.2s;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--primary); }
+
+    button {
+      width: 100%; padding: 12px; margin-top: 12px;
+      background: var(--primary); color: #fff;
+      border: none; border-radius: 12px; font-size: 15px; font-weight: 600;
+      cursor: pointer; transition: transform 0.1s, background 0.2s;
+    }
+    button:active { transform: scale(0.98); }
+    button:hover { background: var(--primary-hover); }
+    button.danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
+    button.danger:hover { background: var(--danger); color: #fff; }
+    button.success { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
+    button.success:hover { background: var(--success); color: #fff; }
+    button.secondary { background: var(--border); color: var(--text); }
+
+    /* Нижняя навигация */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+      background: rgba(30, 41, 59, 0.92); backdrop-filter: blur(12px);
+      display: flex; border-top: 1px solid var(--border); height: 65px;
+    }
+    .nav-btn {
+      flex: 1; background: none; color: var(--text-muted);
+      border-radius: 0; margin: 0; font-size: 13px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    }
+    .nav-btn:hover { background: none; }
+    .nav-btn.active { color: var(--primary); font-weight: 700; }
+
+    /* Посты */
+    .post-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .avatar {
+      width: 44px; height: 44px; border-radius: 50%; object-fit: cover;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: flex; align-items: center; justify-content: center; font-weight: bold; color: #fff;
+    }
+    .badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--primary); color: #fff; font-size: 11px;
+      width: 18px; height: 18px; border-radius: 50%; margin-left: 4px;
+    }
+    .post-content { font-size: 15px; white-space: pre-wrap; word-break: break-word; color: #e2e8f0; }
+    .post-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 12px; }
+    .post-images img { width: 100%; border-radius: 12px; max-height: 280px; object-fit: cover; border: 1px solid var(--border); }
+
+    /* Админ карточки */
+    .admin-item { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 12px; }
+    .admin-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .admin-actions button { margin-top: 0; padding: 9px; font-size: 13px; }
+    .status-pill { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-top: 4px; }
+    .pill-wait { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .pill-ok { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .pill-ban { background: rgba(239, 68, 68, 0.2); color: #f87171; }
   </style>
 </head>
 <body>
 
+<div class="header-bar">News<span>Line</span></div>
+
 <div class="container">
   <!-- ЭКРАН АВТОРИЗАЦИИ -->
-  <div id="auth-screen" class="card">
-    <h2 id="auth-title">Вход</h2>
+  <div id="auth-screen" class="card" style="margin-top: 20px;">
+    <h2 id="auth-title" style="text-align: center;">Вход в аккаунт</h2>
     <input type="text" id="username" placeholder="Никнейм (английскими буквами)">
     <input type="password" id="password" placeholder="Пароль (минимум 6 символов)">
     <div id="reg-fields" class="hidden">
       <input type="email" id="contact-email" placeholder="Ваша почта (Email)">
       <select id="role-select">
-        <option value="user">Я читатель (Пользователь)</option>
-        <option value="channel">Я новостной паблик (нужно одобрение)</option>
+        <option value="user">👤 Я читатель (Пользователь)</option>
+        <option value="channel">📢 Я новостной паблик (нужно одобрение)</option>
       </select>
     </div>
     <button id="auth-submit-btn">Войти</button>
@@ -48,11 +128,14 @@
     <!-- Вкладка 1: Рекомендации -->
     <div id="tab-feed">
       <div id="create-post-box" class="card hidden">
-        <h3>Новая публикация</h3>
-        <textarea id="post-text" rows="3" maxlength="1000" placeholder="Что нового? (макс. 1000 символов)"></textarea>
-        <small id="char-count">0 / 1000</small>
+        <h3>✍️ Новая публикация</h3>
+        <textarea id="post-text" rows="3" maxlength="1000" placeholder="Поделитесь новостью... (до 1000 символов)"></textarea>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+          <small style="color:var(--text-muted)">До 3 фото</small>
+          <small id="char-count" style="color:var(--text-muted)">0 / 1000</small>
+        </div>
         <input type="file" id="post-images" accept="image/*" multiple>
-        <button id="publish-btn">Опубликовать</button>
+        <button id="publish-btn">Опубликовать новость</button>
       </div>
       <div id="feed-list"></div>
     </div>
@@ -60,7 +143,7 @@
     <!-- Вкладка 2: Поиск -->
     <div id="tab-search" class="hidden">
       <div class="card">
-        <input type="text" id="search-input" placeholder="Поиск по новостям или каналам...">
+        <input type="text" id="search-input" placeholder="🔍 Поиск по новостям или каналам...">
       </div>
       <div id="search-results"></div>
     </div>
@@ -68,20 +151,22 @@
     <!-- Вкладка 3: Профиль и Админка -->
     <div id="tab-profile" class="hidden">
       <div class="card">
-        <h3>Ваш профиль</h3>
-        <p id="profile-role-badge"></p>
+        <h3>⚙️ Настройки профиля</h3>
+        <p id="profile-role-badge" style="color: var(--text-muted); font-size: 14px; margin-bottom: 8px;"></p>
+        <label style="font-size:13px; color:var(--text-muted);">Изменить никнейм:</label>
         <input type="text" id="edit-username" placeholder="Новый ник">
-        <div id="channel-avatar-upload" class="hidden">
-          <label>Аватарка канала:</label>
+        <div id="channel-avatar-upload" class="hidden" style="margin-top: 12px;">
+          <label style="font-size:13px; color:var(--text-muted);">Аватарка паблика:</label>
           <input type="file" id="avatar-input" accept="image/*">
         </div>
         <button id="save-profile-btn">Сохранить изменения</button>
-        <button id="logout-btn" class="secondary">Выйти</button>
+        <button id="logout-btn" class="secondary">Выйти из аккаунта</button>
       </div>
 
       <!-- Админ панель -->
       <div id="admin-panel" class="card hidden">
         <h3>👑 Панель владельца</h3>
+        <p style="font-size: 13px; color: var(--text-muted);">Управление заявками, галочками и блокировкой пабликов</p>
         <div id="admin-channels-list"></div>
       </div>
     </div>
@@ -90,12 +175,12 @@
 
 <!-- Нижняя навигация -->
 <nav id="bottom-nav" class="bottom-nav hidden">
-  <button class="nav-btn active" data-tab="feed">Рекомендации</button>
-  <button class="nav-btn" data-tab="search">Поиск</button>
-  <button class="nav-btn" data-tab="profile">Профиль</button>
+  <button class="nav-btn active" data-tab="feed">📰 Лента</button>
+  <button class="nav-btn" data-tab="search">🔍 Поиск</button>
+  <button class="nav-btn" data-tab="profile">👤 Профиль</button>
 </nav>
 
-<script src="core.js?v=2"></script>
-<script src="ui.js?v=2"></script>
+<script src="core.js?v=3"></script>
+<script src="ui.js?v=3"></script>
 </body>
 </html>

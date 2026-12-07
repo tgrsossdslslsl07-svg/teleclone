@@ -8,17 +8,27 @@ const VERIFIED_BADGE_SVG = '<svg class="verified-icon" viewBox="0 0 24 24" fill=
 function applyUserColorMode() {
   const isLight = localStorage.getItem('pulse_light_mode') === 'true';
   document.body.classList.toggle('light-mode', isLight);
-  const btn = document.getElementById('mode-toggle-btn');
-  if (btn) btn.innerText = isLight ? '🌙 Тёмная' : '☀️ Светлая';
+  let btn = document.getElementById('mode-toggle-btn');
+  if (!btn) {
+    const header = document.querySelector('.header-bar');
+    if (header) {
+      btn = document.createElement('button');
+      btn.id = 'mode-toggle-btn';
+      btn.className = 'secondary';
+      btn.style.cssText = 'width:auto; margin:0; padding:6px 12px; font-size:13px;';
+      header.appendChild(btn);
+    }
+  }
+  if (btn) {
+    btn.innerText = isLight ? '🌙 Тёмная' : '☀️ Светлая';
+    btn.onclick = () => {
+      localStorage.setItem('pulse_light_mode', !document.body.classList.contains('light-mode'));
+      applyUserColorMode();
+    };
+  }
 }
 applyUserColorMode();
 
-const modeBtn = document.getElementById('mode-toggle-btn');
-if (modeBtn) {
-  modeBtn.onclick = () => {
-    const nextLight = !document.body.classList.contains('light-mode');
-    localStorage.setItem('pulse_light_mode', nextLight);
-    applyUserColorMode();
   };
 }
 

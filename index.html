@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NewsLine</title>
-  <!-- 1. Исправленная рабочая ссылка на библиотеку Supabase -->
   <script src="https://unpkg.com"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, sans-serif; margin: 0; padding: 0; }
@@ -29,14 +28,10 @@
 <body>
 
 <div class="container">
-  <!-- ЭКРАН АВТОРИЗАЦИИ -->
   <div id="auth-screen" class="card">
     <h2 id="auth-title">Вход</h2>
-    <!-- 2. Теперь сначала идут Ник и Пароль -->
-    <input type="text" id="username" placeholder="Никнейм (латиницей, без пробелов)">
+    <input type="text" id="username" placeholder="Никнейм (английскими буквами)">
     <input type="password" id="password" placeholder="Пароль (минимум 6 символов)">
-    
-    <!-- Почта и выбор роли появляются при регистрации -->
     <div id="reg-fields" class="hidden">
       <input type="email" id="contact-email" placeholder="Ваша почта (Email)">
       <select id="role-select">
@@ -44,14 +39,11 @@
         <option value="channel">Я новостной паблик (нужно одобрение)</option>
       </select>
     </div>
-    
     <button id="auth-submit-btn">Войти</button>
     <button id="toggle-auth-btn" class="secondary">Нет аккаунта? Регистрация</button>
   </div>
 
-  <!-- ОСНОВНОЕ ПРИЛОЖЕНИЕ -->
   <div id="app-screen" class="hidden">
-    <!-- Вкладка 1: Рекомендации -->
     <div id="tab-feed">
       <div id="create-post-box" class="card hidden">
         <h3>Новая публикация</h3>
@@ -63,7 +55,6 @@
       <div id="feed-list"></div>
     </div>
 
-    <!-- Вкладка 2: Поиск -->
     <div id="tab-search" class="hidden">
       <div class="card">
         <input type="text" id="search-input" placeholder="Поиск по новостям или каналам...">
@@ -71,7 +62,6 @@
       <div id="search-results"></div>
     </div>
 
-    <!-- Вкладка 3: Профиль и Админка -->
     <div id="tab-profile" class="hidden">
       <div class="card">
         <h3>Ваш профиль</h3>
@@ -85,7 +75,6 @@
         <button id="logout-btn" class="secondary">Выйти</button>
       </div>
 
-      <!-- Админ панель -->
       <div id="admin-panel" class="card hidden">
         <h3>👑 Панель владельца</h3>
         <div id="admin-channels-list"></div>
@@ -94,7 +83,6 @@
   </div>
 </div>
 
-<!-- Нижняя навигация -->
 <nav id="bottom-nav" class="bottom-nav hidden">
   <button class="nav-btn active" data-tab="feed">Рекомендации</button>
   <button class="nav-btn" data-tab="search">Поиск</button>
